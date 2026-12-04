@@ -28,10 +28,11 @@ import type { Dataset, Intervention } from '@/engine/core/types';
 import type { WhatIfResult } from '@/engine/causal/recommend';
 import { SCENARIOS } from '@/engine/scenarios';
 import { EngineClient } from '@/lib/engine/client';
-import type { AnalysisPayload, EngineRequestBody } from '@/lib/engine/protocol';
+import type { AnalysisPayload, EngineRequestBody, ToolName } from '@/lib/engine/protocol';
 import { Button, Panel, Segmented, Tabs, cx } from '@/components/ui/primitives';
 import { RiskTimeline } from '@/components/charts/RiskTimeline';
 import { AccuracyPanel } from './AccuracyPanel';
+import { CopilotPanel } from './CopilotPanel';
 import { CorrelationPanel } from './CorrelationPanel';
 import { DiagnosisBand } from './DiagnosisBand';
 import { ExperimentLog } from './ExperimentLog';
@@ -135,6 +136,8 @@ export function TwinApp() {
   }, [runScenario]);
 
   const whatIf = useCallback((interventions: Intervention[]) => engine.current!.request<WhatIfResult>({ type: 'what-if', interventions }), []);
+  /** Runs one copilot tool against the analysis held in the worker. */
+  const runTool = useCallback((name: ToolName, args: Record<string, unknown>) => engine.current!.request<unknown>({ type: 'tool', name, args }), []);
 
   const onUpload = (dataset: Dataset, name: string) => {
     setUploadOpen(false);
@@ -272,6 +275,11 @@ export function TwinApp() {
                 ))}
               </Panel>
             </div>
+
+            {/* Re-mounted per analysis, so a conversation never mixes two runs. */}
+            <Panel id="ask" className="scroll-mt-20 px-5 py-5">
+              <CopilotPanel key={runId} result={result} sourceName={scenario?.name ?? (source.kind === 'upload' ? source.name : 'Uploaded data')} runTool={runTool} />
+            </Panel>
 
             <Panel className="px-5 py-4">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
