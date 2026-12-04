@@ -90,7 +90,9 @@ describe('route', () => {
   });
 
   it('refuses non-JSON bodies', async () => {
-    const res = await POST(new Request('https://causaltwin.example/api/copilot', { method: 'POST', headers: { origin: 'https://causaltwin.example', 'content-type': 'text/plain' }, body: 'hi' }));
+    const res = await POST(
+      new Request('https://causaltwin.example/api/copilot', { method: 'POST', headers: { origin: 'https://causaltwin.example', 'content-type': 'text/plain' }, body: 'hi' }),
+    );
     expect(res.status).toBe(415);
   });
 

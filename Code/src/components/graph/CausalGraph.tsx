@@ -166,8 +166,16 @@ export function CausalGraph({ variables, edges, outcomeId, truth, showTruth = fa
 
   return (
     <div ref={wrapRef} className={className}>
+      {/* With clickable nodes the graph is a group of buttons; role="img" would
+          hide them from assistive tech. A read-only graph (landing page) is an image. */}
       {width !== null && (
-        <svg viewBox={`0 0 ${layout.width} ${layout.height}`} width={drawWidth} className="mx-auto block h-auto max-w-full" role="img" aria-labelledby={`${uid}-t ${uid}-d`}>
+        <svg
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          width={drawWidth}
+          className="mx-auto block h-auto max-w-full"
+          role={onSelect ? 'group' : 'img'}
+          aria-labelledby={`${uid}-t ${uid}-d`}
+        >
           <title id={`${uid}-t`}>{label}</title>
           <desc id={`${uid}-d`}>{description}</desc>
           <defs>

@@ -39,9 +39,9 @@ export function ExperimentLog({ result }: { result: AnalysisResult }) {
               <span className="num absolute -left-[31px] top-0 flex h-5 w-5 items-center justify-center rounded-full border border-line bg-card text-[11px] text-ink-2" aria-hidden>
                 {e.step}
               </span>
-              <h4 className="text-[13.5px] font-medium text-ink">
+              <h3 className="text-[13.5px] font-medium text-ink">
                 Held {target?.label ?? e.targetId} at {formatValue(e.lowValue, target?.unit)} vs {formatValue(e.highValue, target?.unit)}
-              </h4>
+              </h3>
               <p className="mt-0.5 text-[12.5px] text-muted">{e.reason}</p>
               <ul className="mt-1.5 space-y-0.5 text-[13px] text-ink-2">
                 {e.findings.map((f, i) => (

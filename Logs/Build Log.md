@@ -61,3 +61,18 @@ The landing page graded hand-picked seeds. Before trusting it, every claim was r
 **Final, 20 consecutive seeds each:** CNC Line 4: root cause 20/20, decoys refuted 20/20, recall 100%, precision 98%, prediction within 5 pts 20/20. Checkout API: root cause 19/20, decoys 20/20, recall 90%, precision 97%, SHD 2.52 → 2.33, prediction within 5 pts 19/20. The remaining cloud misses (a campaign inside the latest window; the weak traffic → hit-rate link) are stated on the landing page.
 
 Added a regression test over cloud seeds 1–10. 31/31 tests, lint, types and build pass.
+
+### 17:26 – 17:50 — AI copilot, security headers, SEO (loops 16–19)
+
+| Time | Role | What happened |
+|---|---|---|
+| 17:26 | Engineer | Read the Claude API guide (model `claude-opus-5-5`, adaptive thinking always on, effort, server-side refusal fallback, append-only history with signed thinking blocks) and the Next.js 16 CSP and route-handler docs before writing code. |
+| 17:28 | Engineer | Shared copilot spec: one system prompt, six strict tools (diagnosis, what-if, smallest fix, correlation vs causation, explain variable, experiment log), fixed limits. Used by both the server route and own-key mode, so they cannot drift. |
+| 17:29 | Security | `/api/copilot`: same-origin check, JSON + size cap before parsing, hashed-IP rate limits, strict Zod schema (no images, documents, unknown tools, system messages or client-chosen model), generic error messages. |
+| 17:30 | Designer | "Ask the twin" panel: starter questions built from the run, visible tool steps under each answer, plain-text rendering, own-key form that opens by itself when the demo is unavailable. |
+| 17:31 | Security | Static CSP + HSTS, nosniff, frame-ancestors none, COOP/CORP, Permissions-Policy, no X-Powered-By. |
+| 17:31 | SEO | robots.txt, sitemap.xml, web manifest, brand SVG icon, Apple icon, Open Graph card (rendered at build time). Removed the starter Next.js assets. |
+| 17:32 | Tester | **Loop 16:** new tests caught a real bug: `onStep?.(steps[steps.push(...)])` never recorded steps when no callback was given (optional calls skip their arguments). Fixed. 48/48 tests. |
+| 17:35 | Tester | **Loop 17:** production server checked: all headers present, CSP does not block the worker, robots/sitemap/OG correct, API refuses cross-origin (403) and says "not configured" (503) with no key. |
+| 17:38 | Designer | **Loop 18:** OG card's decoy note collided with an arrow and used a wrong label ("Tool failure"); redrawn with the real factory variables. Starter question now names the loudest decoy, worded "moves with" (correct for negative correlations too). |
+| 17:45 | Tester | **Loop 19 (axe-core, WCAG 2.2 AA):** 3 issues found and fixed (tab aria-controls pointed at missing ids; interactive graph marked `img`; h4 after h2). Re-scan: 0 violations on every tab of both systems, the key form and the landing page. `npm audit`: 0 vulnerabilities. |

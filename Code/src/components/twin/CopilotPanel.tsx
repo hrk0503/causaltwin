@@ -91,9 +91,12 @@ export function CopilotPanel({
   const suggestions = useMemo(() => {
     const root = result.attribution.contributions.find((c) => c.causal && c.contribution > 0)?.variableId;
     const lever = result.recommendation.fixes[0]?.variableId ?? result.variables.find((v) => v.actionable && v.id !== result.outcomeId)?.id;
-    const decoy = result.variables.find((v) => v.id !== result.outcomeId && v.verdict === 'no-effect' && Math.abs(v.correlationWithOutcome) >= 0.2);
+    // The loudest decoy: the most correlated variable that experiments showed has no effect.
+    const decoy = result.variables
+      .filter((v) => v.id !== result.outcomeId && v.verdict === 'no-effect' && Math.abs(v.correlationWithOutcome) >= 0.2)
+      .sort((a, b) => Math.abs(b.correlationWithOutcome) - Math.abs(a.correlationWithOutcome))[0];
     const out: string[] = [`Why is ${(outcome?.label ?? 'failure').toLowerCase()} going up?`];
-    if (decoy) out.push(`${decoy.label} rises with failures. Is it a cause?`);
+    if (decoy) out.push(`${decoy.label} moves with failures. Is it a cause?`);
     if (lever) out.push(`What happens if we raise ${label(lever).toLowerCase()} by 20%?`);
     out.push('What is the smallest change that fixes this?');
     if (root && !lever) out.push(`How sure are you about ${label(root).toLowerCase()}?`);

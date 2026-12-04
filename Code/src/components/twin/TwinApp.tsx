@@ -262,10 +262,18 @@ export function TwinApp() {
               </Panel>
               <Panel className="min-w-0 lg:col-span-5">
                 <div className="border-b border-line px-4 py-3">
-                  <Tabs items={tabs} value={tab} onChange={setTab} label="Diagnosis details" />
+                  <Tabs items={tabs} value={tab} onChange={setTab} label="Diagnosis details" idBase="details" />
                 </div>
                 {tabs.map((t) => (
-                  <div key={t.id} role="tabpanel" hidden={t.id !== tab} aria-label={t.label} tabIndex={0} className="px-5 py-5 outline-none">
+                  <div
+                    key={t.id}
+                    id={`details-panel-${t.id}`}
+                    role="tabpanel"
+                    hidden={t.id !== tab}
+                    aria-labelledby={`details-tab-${t.id}`}
+                    tabIndex={0}
+                    className="px-5 py-5 outline-none"
+                  >
                     {t.id === tab && t.id === 'fix' && <FixPanel key={runId} result={result} whatIf={whatIf} />}
                     {t.id === tab && t.id === 'why' && <WhyPanel result={result} />}
                     {t.id === tab && t.id === 'experiments' && <ExperimentLog result={result} />}

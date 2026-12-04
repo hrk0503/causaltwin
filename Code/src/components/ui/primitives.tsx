@@ -97,15 +97,22 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label,
+  idBase,
   className,
 }: {
   items: TabItem<T>[];
   value: T;
   onChange: (id: T) => void;
   label: string;
+  /**
+   * Prefix shared with the tab panels: tab `<idBase>-tab-<id>` controls panel
+   * `<idBase>-panel-<id>`. The caller renders the panels with those ids.
+   */
+  idBase?: string;
   className?: string;
 }) {
-  const base = useId();
+  const generated = useId();
+  const base = idBase ?? generated;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, i: number) => {
     const last = items.length - 1;
