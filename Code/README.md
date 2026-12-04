@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CausalTwin — application code
 
-## Getting Started
-
-First, run the development server:
+The project overview, results, architecture and deployment notes are in the [main README](../README.md).
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx vitest run
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx eslint . && npx tsc --noEmit
+```
 
-## Learn More
+```bash
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+| Folder | What lives there |
+|---|---|
+| `src/engine/` | The causal engine: discovery, experiments, model, attribution, fixes, built-in systems. Pure TypeScript with no browser or React dependencies, so it runs in a worker, on the server at build time, and in tests. |
+| `src/workers/` | The Web Worker that runs the engine off the main thread. |
+| `src/lib/engine/` | The typed request protocol and the promise-based worker client. |
+| `src/lib/copilot/` | The AI copilot: shared request spec, browser loop, server-side schema and rate limit. |
+| `src/app/` | Pages, the `/api/copilot` route, and SEO files (robots, sitemap, manifest, icons, social card). |
+| `src/components/` | UI: the workspace (`twin/`), the causal graph, the timeline chart, shared primitives. |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Secrets: `.env*` files are git-ignored. The only secret is `ANTHROPIC_API_KEY`, read on the server only.

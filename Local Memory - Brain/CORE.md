@@ -22,21 +22,22 @@ Submission: code files + deployed link (+ anything else the organisers ask for l
 | Challenge | SNH-AI-01 CausalTwin (chosen over 02–05: fewest competitors, most visual, provable against ground truth, free to run) |
 | Stack | Next.js 16.5 (App Router) + React 19 + TypeScript strict + Tailwind 4, deployed on Vercel |
 | Engine | Our own TypeScript causal engine (no causal libraries), runs in the browser in a Web Worker. Zero server cost, data never leaves the device |
-| AI copilot | Optional. Three tiers: (1) no key → full engine, template explanations; (2) demo key on our server, strictly rate-limited, hard cap set in the Anthropic console; (3) user's own key, browser → Anthropic directly, never touches our server |
+| AI copilot | Claude Opus 5.5 (`claude-opus-5-5`), Messages API, 6 engine tools run in the browser worker. Tiers: (1) no key → full engine, template explanations; (2) demo key on `/api/copilot`, same-origin, strict schema, rate-limited, $2 workspace cap; (3) visitor's own key, browser → Anthropic directly, kept in sessionStorage |
 | Accounts | **No login.** Judges must be inside in 2 seconds; no accounts = no credentials to steal |
 | Name | Keep "CausalTwin" (judges recognise the challenge) |
 
-## 3. Engine — what exists and is tested (29/29 tests)
+## 3. What exists and is tested (48/48 tests, lint, types, build, axe 0 violations, npm audit 0)
 
-`Code/src/engine/`
+`Code/src/engine/` — our own causal engine (no causal libraries)
 - `core/` random (seeded Mulberry32), stats (correlation, partial correlation, Fisher-z, OLS, logistic IRLS, LR test, Welch test), types
-- `scenarios/` SCM runtime (`scm.ts`, do-operator: set / shift / offset), `factory.ts` (CNC Line 4)
-- `discovery/` PC-stable + tiers + v-structures + Meek R1–R3, Bartlett autocorrelation correction, logistic LR refinement of the binary outcome's parents, block bootstrap
-- `causal/` experiment agent (A/B tests on the twin, common random numbers), fitted SCM + abduction, ensemble intervals, smallest-fix search, own-drift root-cause attribution, ground-truth metrics (SHD, precision, recall, orientation)
-- `analyze.ts` pipeline (~0.2–0.35 s), `explain.ts` deterministic narrative
+- `scenarios/` SCM runtime (do-operator), `factory.ts` (CNC Line 4), `cloud.ts` (Checkout API)
+- `discovery/` PC-stable + tiers (env 0, control 1, sensor 2, outcome 3) + v-structures + Meek, residual-autocorrelation correction, logistic LR refinement of the outcome's parents, block bootstrap + stability selection (≥ 50%)
+- `causal/` experiment agent (common random numbers, drift-first targets, path repair, arrow refutation), fitted SCM + ensemble intervals, smallest-fix search, own-drift attribution, ground-truth metrics
+- `analyze.ts` pipeline (~0.2 s), `explain.ts` deterministic narrative
 
-**Measured (6 seeds, 3000 samples):** recall ≥ 90% every seed (avg ≥ 95%), precision ≥ 90%, SHD after experiments ≤ before, both decoys refuted every seed, root cause = coolant flow every seed, prediction vs real-simulator replay within 5 points.
-Known limit: the weakest true link (ambient → bearing temp) is missed on ~1 in 10 seeds.
+App: `/` landing (numbers computed at build time over 20 consecutive seeds per system), `/twin` workspace (graph, Fix/Why/Experiments/Correlation/Accuracy tabs, timeline, CSV upload/export, "Ask the twin" copilot), `/api/copilot`. Static CSP + security headers; robots, sitemap, manifest, icons, OG card.
+
+**Measured (20 consecutive seeds each):** CNC Line 4 root cause 20/20, decoys 20/20, recall 100%, precision 98%, prediction within 5 pts 20/20. Checkout API root cause 19/20, decoys 20/20, recall 90%, precision 97%, prediction within 5 pts 19/20.
 
 ## 4. Where we are / next
 

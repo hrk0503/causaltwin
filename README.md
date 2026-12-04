@@ -1,0 +1,125 @@
+# CausalTwin
+
+**Dashboards show what moved. CausalTwin finds what caused it.**
+
+CausalTwin is a browser-based causal AI for failing systems. Give it sensor or service logs and it:
+
+1. learns a **causal graph** from the data (PC-stable discovery, with a bootstrap to keep only stable links),
+2. **tests its own guesses** by running controlled experiments on a digital twin (a simulator of the system),
+3. repairs the graph where the experiments disagree with the passive data,
+4. explains **why the failure rate rose**, separating real causes from loud but harmless decoys,
+5. recommends the **smallest change** that brings the risk back down, with a 90% interval,
+6. checks that prediction by replaying the twin with the fix applied.
+
+An AI copilot (Claude) answers questions in plain language. It uses the engine's own tools, so every number in an answer comes from a simulation, not from the language model.
+
+Built for hackathon challenge **SNH-AI-01, "CausalTwin: AI That Discovers Why a System Is Failing"**, by Harshit Kumar with Claude.
+
+- Live app: *link added after deployment*
+- Code: [`Code/`](Code/)
+
+---
+
+## Try it
+
+- **Two built-in systems**, each with a planted root cause and planted decoys:
+  - **CNC Line 4:** a spindle overheats. Vibration alarms are everywhere, but falling coolant flow is the real cause.
+  - **Checkout API:** a latency SLO is breached. Log volume and GC pauses look guilty, but a deploy that cut the cache TTL is the real cause.
+- **Your own data:** upload a CSV with numeric columns and a 0/1 failure column. It is analysed in your browser tab and never uploaded.
+- **Reproducible:** `?scenario=<id>&seed=<n>` reproduces any run exactly.
+
+## How accurate is it?
+
+The landing page grades the engine in public over **20 consecutive seeds per system**. Nothing is hand-picked, and the numbers are computed by the real engine at build time.
+
+| | CNC Line 4 | Checkout API |
+|---|---|---|
+| Root cause named correctly | 20 / 20 | 19 / 20 |
+| Decoys refuted by experiment | 20 / 20 | 20 / 20 |
+| Links found (recall) | 100% | 90% |
+| Links that are real (precision) | 98% | 97% |
+| Fix prediction within 5 points of replay | 20 / 20 | 19 / 20 |
+
+The remaining Checkout API misses are explained on the landing page.
+
+## Architecture
+
+```
+Browser tab
+├─ Next.js pages (static, prerendered)
+├─ Engine Web Worker  ── discovery → experiments → model → attribution → fixes
+│    └─ copilot tools run here, on the analysis in memory
+└─ Copilot loop ── asks Claude, runs the tools it requests in the worker, loops
+      ├─ demo mode ──► /api/copilot (adds the project key, server-side)
+      └─ own key   ──► api.anthropic.com directly (key kept in this tab only)
+```
+
+| Area | Where |
+|---|---|
+| Causal discovery (PC-stable, Fisher-z with autocorrelation-adjusted sample size, logistic test for the failure flag, bootstrap stability) | `Code/src/engine/discovery/` |
+| Experiment agent (common random numbers, path repair, arrow refutation) | `Code/src/engine/causal/experiments.ts` |
+| Fitted causal model, what-if, attribution, smallest fix | `Code/src/engine/causal/` |
+| Built-in systems (structural causal models with ground truth) | `Code/src/engine/scenarios/` |
+| Web Worker and typed protocol | `Code/src/workers/`, `Code/src/lib/engine/` |
+| AI copilot (spec, loop, schema, rate limit, route) | `Code/src/lib/copilot/`, `Code/src/app/api/copilot/` |
+| UI | `Code/src/components/` |
+
+**Stack:** Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict), Tailwind CSS 4, Zod, Vitest, Anthropic TypeScript SDK (model `claude-opus-5-5`).
+
+## Privacy and security
+
+- **Your data stays on your device.** The analysis runs in a Web Worker in your browser. Only the copilot sends anything out, and only small tool results such as "risk 26% → 9%", never the raw data.
+- **The demo key is protected in layers:**
+  - same-origin only;
+  - a size cap and a strict schema on every message;
+  - per-visitor and daily limits, with IPs kept only as hashes;
+  - model, prompt and tools fixed on the server;
+  - a spend cap on the Anthropic workspace that owns the key, as the final backstop.
+- **Your own key** is kept in `sessionStorage` and sent only to `api.anthropic.com`. It never reaches our server.
+- **Headers:** a static Content-Security-Policy that allows outbound connections only to this site and Anthropic, plus HSTS, `nosniff`, `frame-ancestors 'none'`, COOP/CORP and a Permissions-Policy.
+- **Rendering:** model replies are rendered as plain text, never as HTML.
+- **Checks:** `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations.
+
+No system is "unhackable". These are layered controls, each tested (see `Code/src/lib/copilot/__tests__/`).
+
+## Run it locally
+
+```bash
+cd Code
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. The copilot needs a key: either set `ANTHROPIC_API_KEY` in `Code/.env.local`, which is never committed, or paste your own key into the app.
+
+Run the checks:
+
+```bash
+cd Code
+npx vitest run
+```
+
+```bash
+cd Code
+npx eslint . && npx tsc --noEmit
+```
+
+```bash
+cd Code
+npm run build
+```
+
+## Deploy (Vercel)
+
+1. Import the GitHub repo and set **Root Directory** to `Code`.
+2. Add these environment variables:
+   - `NEXT_PUBLIC_SITE_URL`: the public URL, used for canonical links, the sitemap and social cards;
+   - `ANTHROPIC_API_KEY`: the demo key, from a workspace with a spend limit. Leave it out and the app asks visitors for their own key.
+3. Deploy.
+
+## Project records
+
+- `Logs/Build Log.md`: what was built, every test loop, and what each loop found and fixed.
+- `Local Memory - Brain/DECISIONS.md`: every design decision and why it was made.
+- `Research/`: the methods and landscape research behind the approach.
+- `Documents/`: the final submission document.
