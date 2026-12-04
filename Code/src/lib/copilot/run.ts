@@ -18,7 +18,7 @@
 
 import type Anthropic from '@anthropic-ai/sdk';
 import type { ToolName } from '@/lib/engine/protocol';
-import { buildCopilotRequest, COPILOT_LIMITS, COPILOT_TOOL_NAMES } from './spec';
+import { buildCopilotRequest, CONTEXT_OPEN, COPILOT_LIMITS, COPILOT_TOOL_NAMES, toReplyParams } from './spec';
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -45,6 +45,8 @@ export interface CopilotStep {
 export interface CopilotAnswer {
   /** The full conversation after this question, to pass back next time. */
   history: MessageParam[];
+  /** The demo server's signature of each assistant turn in `history`, in order. */
+  proofs: string[];
   /** Claude's final text for this question. */
   text: string;
   steps: CopilotStep[];
@@ -54,19 +56,22 @@ export interface CopilotAnswer {
 
 /** What one model call returns, whichever transport made it. */
 interface ModelReply {
-  content: Anthropic.Beta.BetaContentBlock[];
+  /** The reply in the exact form it is sent back next time (see toReplyParams). */
+  content: ContentBlockParam[];
   stop_reason: Anthropic.Beta.BetaStopReason | null;
+  /** Demo server's signature of `content`; null when the reply is empty or in own-key mode. */
+  proof: string | null;
 }
 
 // ─── Transports ──────────────────────────────────────────────────────────────
 
-async function callDemo(messages: MessageParam[], signal?: AbortSignal): Promise<ModelReply> {
+async function callDemo(messages: MessageParam[], proofs: string[], signal?: AbortSignal): Promise<ModelReply> {
   let res: Response;
   try {
     res = await fetch('/api/copilot', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages }),
+      body: JSON.stringify({ messages, proofs }),
       signal,
     });
   } catch (e) {
@@ -79,7 +84,7 @@ async function callDemo(messages: MessageParam[], signal?: AbortSignal): Promise
   const message = body?.error?.message ?? 'The copilot is unavailable.';
   if (code === 'not_configured' || code === 'unavailable') throw new CopilotError(code, message);
   if (code === 'rate_limited' || code === 'busy') throw new CopilotError(code, message);
-  if (code === 'too_large') throw new CopilotError('too_long', message);
+  if (code === 'too_large' || code === 'invalid') throw new CopilotError('too_long', message);
   throw new CopilotError('other', message);
 }
 
@@ -88,11 +93,11 @@ async function callOwnKey(apiKey: string, messages: MessageParam[], signal?: Abo
   // weighs down the page for everyone else.
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   // `dangerouslyAllowBrowser` is right here: the key is the visitor's own, typed
-  // into this tab, and sent only to api.anthropic.com (the CSP allows no other host).
+  // into this tab, and sent only to api.anthropic.com.
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 60_000 });
   try {
     const message = await client.beta.messages.create(buildCopilotRequest(messages), { signal });
-    return { content: message.content, stop_reason: message.stop_reason };
+    return { content: toReplyParams(message.content), stop_reason: message.stop_reason, proof: null };
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw new CopilotError('bad_key', 'Anthropic did not accept this key.');
     if (error instanceof Anthropic.PermissionDeniedError) throw new CopilotError('bad_key', 'This key cannot use the model. Check its workspace permissions.');
@@ -106,24 +111,6 @@ async function callOwnKey(apiKey: string, messages: MessageParam[], signal?: Abo
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-/**
- * Turns Claude's reply into blocks we can send back. Thinking and fallback blocks
- * are kept exactly as returned; text drops its null `citations`; tool calls keep
- * only id, name and input. Block types this copilot never asks for are dropped.
- */
-function toParams(content: Anthropic.Beta.BetaContentBlock[]): ContentBlockParam[] {
-  const out: ContentBlockParam[] = [];
-  for (const b of content) {
-    if (b.type === 'text') {
-      if (b.text) out.push({ type: 'text', text: b.text });
-    } else if (b.type === 'tool_use') out.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input });
-    else if (b.type === 'thinking') out.push({ type: 'thinking', thinking: b.thinking, signature: b.signature });
-    else if (b.type === 'redacted_thinking') out.push({ type: 'redacted_thinking', data: b.data });
-    else if (b.type === 'fallback') out.push({ type: 'fallback', from: b.from, to: b.to, trigger: b.trigger } as ContentBlockParam);
-  }
-  return out;
-}
-
 /** Serialises a tool result, capped so one result can never blow up the conversation. */
 function toResultText(data: unknown): string {
   const json = JSON.stringify(data);
@@ -136,6 +123,8 @@ function toResultText(data: unknown): string {
 export async function askCopilot(opts: {
   mode: CopilotMode;
   history: MessageParam[];
+  /** Signatures for `history`'s assistant turns (demo mode); [] for a new conversation. */
+  proofs: string[];
   question: string;
   /** Description of the open analysis; sent with the first question only. */
   context: string;
@@ -145,9 +134,10 @@ export async function askCopilot(opts: {
 }): Promise<CopilotAnswer> {
   const question = opts.question.trim().slice(0, COPILOT_LIMITS.maxQuestionChars);
   const first: ContentBlockParam[] =
-    opts.history.length === 0 ? [{ type: 'text', text: `<context>\n${opts.context.slice(0, COPILOT_LIMITS.maxBlockChars - 30)}\n</context>` }] : [];
+    opts.history.length === 0 ? [{ type: 'text', text: `${CONTEXT_OPEN}${opts.context.slice(0, COPILOT_LIMITS.maxBlockChars - 30)}\n</context>` }] : [];
   const messages: MessageParam[] = [...opts.history, { role: 'user', content: [...first, { type: 'text', text: question }] }];
-  const call = (m: MessageParam[]) => (opts.mode.kind === 'demo' ? callDemo(m, opts.signal) : callOwnKey(opts.mode.apiKey, m, opts.signal));
+  const proofs = [...opts.proofs];
+  const call = (m: MessageParam[]) => (opts.mode.kind === 'demo' ? callDemo(m, proofs, opts.signal) : callOwnKey(opts.mode.apiKey, m, opts.signal));
 
   const steps: CopilotStep[] = [];
   const texts: string[] = [];
@@ -159,12 +149,15 @@ export async function askCopilot(opts: {
       break;
     }
     const reply = await call(messages);
-    const blocks = toParams(reply.content);
-    if (blocks.length) messages.push({ role: 'assistant', content: blocks });
+    // Stored exactly as received: the server verifies this turn's signature next time.
+    if (reply.content.length) {
+      messages.push({ role: 'assistant', content: reply.content });
+      proofs.push(reply.proof ?? '');
+    }
     for (const b of reply.content) if (b.type === 'text' && b.text.trim()) texts.push(b.text.trim());
 
     if (reply.stop_reason === 'tool_use') {
-      const uses = reply.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
+      const uses = reply.content.filter((b): b is Anthropic.Beta.BetaToolUseBlockParam => b.type === 'tool_use');
       // All results of one turn go back in ONE user message, in call order.
       const results = await Promise.all(
         uses.map(async (u): Promise<ContentBlockParam> => {
@@ -199,7 +192,7 @@ export async function askCopilot(opts: {
     break;
   }
 
-  return { history: messages, text: texts.join('\n\n'), steps, note };
+  return { history: messages, proofs, text: texts.join('\n\n'), steps, note };
 }
 
 /** Plain-language label for a step, e.g. "Simulated Coolant flow +20%". */

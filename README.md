@@ -71,14 +71,17 @@ Browser tab
 - **Your data stays on your device.** The analysis runs in a Web Worker in your browser. Only the copilot sends anything out, and only small tool results such as "risk 26% → 9%", never the raw data.
 - **The demo key is protected in layers:**
   - same-origin only;
-  - a size cap and a strict schema on every message;
-  - per-visitor and daily limits, with IPs kept only as hashes;
-  - model, prompt and tools fixed on the server;
-  - a spend cap on the Anthropic workspace that owns the key, as the final backstop.
+  - a byte-counted body cap and a strict schema on every message;
+  - **every reply the server sends is signed (HMAC)**, so a client cannot invent or edit the conversation history;
+  - per-visitor and daily limits (IPs kept only as hashes; IPv6 counted per /64);
+  - model, prompt, tools and output cap fixed on the server;
+  - a spend cap on the Anthropic workspace that owns the key, as the final backstop. If it runs out, the app asks visitors for their own key.
 - **Your own key** is kept in `sessionStorage` and sent only to `api.anthropic.com`. It never reaches our server.
-- **Headers:** a static Content-Security-Policy that allows outbound connections only to this site and Anthropic, plus HSTS, `nosniff`, `frame-ancestors 'none'`, COOP/CORP and a Permissions-Policy.
-- **Rendering:** model replies are rendered as plain text, never as HTML.
-- **Checks:** `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations.
+- **Headers:** a static Content-Security-Policy (no plugins, no framing, no foreign scripts, styles or fonts; fetches only to this site and Anthropic), plus HSTS, `nosniff`, COOP/CORP and a Permissions-Policy. The CSP has to allow inline scripts, which Next.js uses for static pages, so XSS protection comes from the next point instead.
+- **Rendering:** nothing from data, uploads or the model is ever rendered as HTML. React escapes it all, and model replies are plain text with no links or images.
+- **Checks:**
+  - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations.
+  - A separate agent did an independent security review. Its findings were fixed, and each fix is covered by a test.
 
 No system is "unhackable". These are layered controls, each tested (see `Code/src/lib/copilot/__tests__/`).
 

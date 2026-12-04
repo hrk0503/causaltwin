@@ -28,21 +28,26 @@ export const COPILOT_MODEL = 'claude-opus-5-5';
 /** Hard limits. The server enforces them too; the browser uses them to stop early. */
 export const COPILOT_LIMITS = {
   /**
-   * Output cap per model call. Answers are asked to stay short, so this is a
-   * ceiling for cost control on a small demo budget, not a target.
+   * Output cap per model call (thinking included). Answers are asked to stay
+   * under 150 words, so this is a cost ceiling on a small demo budget, not a target.
    */
-  maxTokens: 4096,
+  maxTokens: 2048,
   /** Model calls per question (each tool round is one call). */
   maxSteps: 6,
   /** Characters in one typed question. */
   maxQuestionChars: 1200,
-  /** Characters in any single text or tool-result block (the context block is the largest). */
+  /** Characters in any single block: the <context> block or one tool result. */
   maxBlockChars: 6000,
+  /** Characters of user-side text (questions, context, tool results) in one request. */
+  maxRequestChars: 60_000,
   /** Messages in one conversation (user + assistant, tool rounds included). */
   maxMessages: 48,
   /** Request body size accepted by the server route, in bytes. */
-  maxBodyBytes: 160_000,
+  maxBodyBytes: 120_000,
 } as const;
+
+/** The first question carries a description of the analysis, wrapped in this tag. */
+export const CONTEXT_OPEN = '<context>\n';
 
 /**
  * Stable system prompt. It never changes between requests (no dates, no ids),
@@ -160,4 +165,37 @@ export function buildCopilotRequest(messages: Anthropic.Beta.BetaMessageParam[])
     tools: COPILOT_TOOLS,
     messages,
   };
+}
+
+type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
+
+/**
+ * Turns Claude's reply into the blocks sent back on the next call. Thinking and
+ * fallback blocks are kept exactly as returned; text drops its null `citations`;
+ * tool calls keep only id, name and input. Block types this copilot never asks
+ * for are dropped. The server signs this exact form (see proof.ts).
+ */
+export function toReplyParams(content: Anthropic.Beta.BetaContentBlock[]): ContentBlockParam[] {
+  const out: ContentBlockParam[] = [];
+  for (const b of content) {
+    if (b.type === 'text') {
+      if (b.text) out.push({ type: 'text', text: b.text });
+    } else if (b.type === 'tool_use') out.push({ type: 'tool_use', id: b.id, name: b.name, input: b.input });
+    else if (b.type === 'thinking') out.push({ type: 'thinking', thinking: b.thinking, signature: b.signature });
+    else if (b.type === 'redacted_thinking') out.push({ type: 'redacted_thinking', data: b.data });
+    else if (b.type === 'fallback') out.push({ type: 'fallback', from: b.from, to: b.to, trigger: b.trigger } as ContentBlockParam);
+  }
+  return out;
+}
+
+/** JSON with object keys sorted at every level, so equal values always serialise identically. */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
 }

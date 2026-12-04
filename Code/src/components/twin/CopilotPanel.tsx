@@ -67,6 +67,9 @@ export function CopilotPanel({
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const history = useRef<Anthropic.Beta.BetaMessageParam[]>([]);
+  // The demo server's signature of each assistant turn; sent back so it can
+  // check the history is genuine. Empty in own-key mode.
+  const proofs = useRef<string[]>([]);
   const abort = useRef<AbortController | null>(null);
   const logEnd = useRef<HTMLDivElement>(null);
 
@@ -123,6 +126,7 @@ export function CopilotPanel({
       const res = await askCopilot({
         mode: effectiveMode,
         history: history.current,
+        proofs: proofs.current,
         question: q,
         context,
         runTool,
@@ -133,6 +137,7 @@ export function CopilotPanel({
         },
       });
       history.current = res.history;
+      proofs.current = res.proofs;
       update({ answer: res.text || undefined, steps: res.steps, note: res.note ?? (res.text ? undefined : 'No answer came back. Try rephrasing.') });
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
@@ -164,6 +169,7 @@ export function CopilotPanel({
   const newConversation = () => {
     abort.current?.abort();
     history.current = [];
+    proofs.current = [];
     setTurns([]);
     setBusy(false);
   };
@@ -285,6 +291,7 @@ export function CopilotPanel({
             }
             setApiKey(k);
             setMode('own-key');
+            newConversation();
           }}
           onForget={() => {
             try {
@@ -294,6 +301,7 @@ export function CopilotPanel({
             }
             setApiKey('');
             setMode('demo');
+            newConversation();
           }}
         />
       </div>

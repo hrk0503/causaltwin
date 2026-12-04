@@ -10,9 +10,11 @@
  *   is static. Next.js streams page data in small inline <script> tags, which is
  *   why script-src keeps 'unsafe-inline'. Everything else is locked down: no
  *   eval in production, no plugins, no foreign scripts, styles, fonts or frames.
- * - connect-src allows exactly two destinations: this site, and api.anthropic.com
- *   for visitors who use their own key. An injected script could not send data
- *   anywhere else.
+ * - connect-src allows exactly two destinations for fetch/XHR/WebSocket: this
+ *   site, and api.anthropic.com for visitors who use their own key.
+ * - Honest limit: because script-src needs 'unsafe-inline', this CSP is not what
+ *   stops cross-site scripting, and it cannot stop a script that did run from
+ *   leaving the page by navigation. The real XSS defence is below.
  * - The analysis engine runs in a same-origin module Web Worker (worker-src 'self').
  *
  * XSS defence does not rest on the CSP alone: React escapes all rendered text,
@@ -44,8 +46,9 @@ const csp = [
 
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: csp },
-  // HTTPS only, for two years, including subdomains.
-  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+  // HTTPS only, for two years, including subdomains. No `preload`: that is a
+  // commitment for a whole registrable domain, decided when a custom domain exists.
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   // Browsers must not guess content types (stops a text file being run as script).
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   // No framing anywhere (older browsers that ignore frame-ancestors).

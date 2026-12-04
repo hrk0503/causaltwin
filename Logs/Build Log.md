@@ -76,3 +76,19 @@ Added a regression test over cloud seeds 1–10. 31/31 tests, lint, types and bu
 | 17:35 | Tester | **Loop 17:** production server checked: all headers present, CSP does not block the worker, robots/sitemap/OG correct, API refuses cross-origin (403) and says "not configured" (503) with no key. |
 | 17:38 | Designer | **Loop 18:** OG card's decoy note collided with an arrow and used a wrong label ("Tool failure"); redrawn with the real factory variables. Starter question now names the loudest decoy, worded "moves with" (correct for negative correlations too). |
 | 17:45 | Tester | **Loop 19 (axe-core, WCAG 2.2 AA):** 3 issues found and fixed (tab aria-controls pointed at missing ids; interactive graph marked `img`; h4 after h2). Re-scan: 0 violations on every tab of both systems, the key form and the landing page. `npm audit`: 0 vulnerabilities. |
+
+### 17:50 – 18:10 — independent security review and fixes (loop 20)
+
+A separate agent reviewed the code read-only, with a written threat model: key spending, XSS, exfiltration, DoS, headers, secrets, rate limits. It found no critical or high issues.
+
+| Severity | Finding | Fix | Proof |
+|---|---|---|---|
+| Medium | A script (which can forge `Origin`) could send invented assistant turns and 160 KB of padding, draining the $2 in about 10 calls, or use the route as a free off-topic proxy | HMAC-signed assistant turns; tool results bound to signed tool calls; questions ≤ 1,200 chars, one context block, ≤ 60k chars per request; output cap 2,048; tighter limits | Tests: an edited turn and an invented turn are both refused; a real multi-question conversation still passes through the real route |
+| Low | Per-visitor limit bypassed by rotating IPv6 addresses | Visitors keyed by IPv6 /64 | Test: addresses inside one /64 share a key |
+| Low | A chunked body without Content-Length was fully buffered; the cap counted characters, not bytes | Byte-counted stream read, cancelled past the cap | Test: a 400 KB chunked body gets 413 |
+| Low | Comment overclaimed what the CSP prevents | Comments and README corrected; HSTS `preload` removed | — |
+| Info | 45 s timeout × 2 retries could outlive `maxDuration` 60 s | 25 s × 1 retry | — |
+
+Checked and fine: no XSS path (no HTML from data, uploads or model output; `?scenario` allow-listed, `?seed` an integer), no exfiltration channel in model output, worker validates every tool argument and dataset, no secrets in the repo or its history, `npm audit` 0.
+
+54/54 tests, lint, types and build pass. Production server re-checked in the browser.

@@ -13,18 +13,23 @@
  *   2. JSON content type and a body size cap, checked before parsing,
  *   3. per-visitor and daily rate limits (visitors are keyed by a hash of their IP;
  *      the raw address is never kept),
- *   4. strict schema validation of every message and block,
- *   5. model, system prompt, tools and output cap fixed on the server,
- *   6. the key read from the environment only, never logged or echoed,
- *   7. upstream errors mapped to short generic messages.
+ *   4. strict schema validation of every message and block, plus the shape of a
+ *      real copilot conversation (short questions, tool results tied to calls),
+ *   5. every assistant turn must carry this server's HMAC signature, so a client
+ *      cannot invent history (padding or an off-topic "free proxy" conversation),
+ *   6. model, system prompt, tools and output cap fixed on the server,
+ *   7. the key read from the environment only, never logged or echoed,
+ *   8. upstream errors mapped to short generic messages.
+ * The Origin check stops other websites, not scripts (which can forge headers);
+ * that is what checks 3–6 and the spend cap are for.
  * The final backstop is the spend limit on the Anthropic workspace that owns the key.
  */
 
-import { createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
-import { buildCopilotRequest, COPILOT_LIMITS } from '@/lib/copilot/spec';
+import { buildCopilotRequest, COPILOT_LIMITS, toReplyParams } from '@/lib/copilot/spec';
 import { CopilotRequestSchema } from '@/lib/copilot/schema';
-import { takeToken } from '@/lib/copilot/rate-limit';
+import { takeToken, visitorKey } from '@/lib/copilot/rate-limit';
+import { signTurn, verifyTurn } from '@/lib/copilot/proof';
 
 /** A single model call at low effort finishes well inside this. */
 export const maxDuration = 60;
@@ -48,18 +53,31 @@ function isSameOrigin(req: Request): boolean {
   }
 }
 
-/** Stable, non-reversible visitor key from the client IP (set by the hosting proxy). */
-function visitorKey(req: Request): string {
-  const ip = req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
-  return createHash('sha256').update(`causaltwin:${ip}`).digest('hex').slice(0, 32);
+/** Reads the body as text, stopping as soon as it passes `maxBytes` (null if it does). */
+async function readCapped(req: Request, maxBytes: number): Promise<string | null> {
+  if (!req.body) return '';
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 /** One shared client per instance; created lazily so a missing key never crashes the build. */
 let client: Anthropic | null = null;
 function getClient(): Anthropic | null {
   if (!process.env.ANTHROPIC_API_KEY) return null;
-  // Two quick retries for 429/5xx, and a timeout well under maxDuration.
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 45_000 });
+  // One retry for 429/5xx; 2 × 25 s stays inside maxDuration (60 s).
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 1, timeout: 25_000 });
   return client;
 }
 
@@ -76,9 +94,10 @@ export async function POST(req: Request) {
   const limit = takeToken(visitorKey(req));
   if (!limit.ok) return fail(429, 'rate_limited', limit.reason, { 'Retry-After': String(limit.retryAfterSeconds) });
 
-  // Read with a hard cap even if Content-Length was missing or wrong.
-  const raw = await req.text();
-  if (raw.length > COPILOT_LIMITS.maxBodyBytes) return fail(413, 'too_large', 'The conversation is too long. Start a new one.');
+  // Count real bytes while reading, so a missing or false Content-Length (or a
+  // chunked body) cannot make us buffer more than the cap.
+  const raw = await readCapped(req, COPILOT_LIMITS.maxBodyBytes);
+  if (raw === null) return fail(413, 'too_large', 'The conversation is too long. Start a new one.');
 
   let body: unknown;
   try {
@@ -87,12 +106,19 @@ export async function POST(req: Request) {
     return fail(400, 'bad_json', 'The request was not valid JSON.');
   }
   const parsed = CopilotRequestSchema.safeParse(body);
-  if (!parsed.success) return fail(400, 'invalid', 'The conversation was not in the expected format.');
+  if (!parsed.success) return fail(400, 'invalid', 'The conversation was not in the expected format. Start a new one.');
+
+  // Every assistant turn must be one this server returned, unchanged.
+  const { messages, proofs } = parsed.data;
+  const turns = messages.filter((m) => m.role === 'assistant');
+  if (!turns.every((m, i) => verifyTurn(m.content, proofs[i]))) return fail(400, 'invalid', 'The conversation was not in the expected format. Start a new one.');
 
   try {
-    const message = await anthropic.beta.messages.create(buildCopilotRequest(parsed.data.messages));
-    // Return only what the browser loop needs: no ids, usage or headers.
-    return Response.json({ content: message.content, stop_reason: message.stop_reason }, { headers: { 'Cache-Control': 'no-store' } });
+    const message = await anthropic.beta.messages.create(buildCopilotRequest(messages));
+    // Return only what the browser loop needs (no ids, usage or headers), in the
+    // exact form it will send back, signed so the next call can verify it.
+    const content = toReplyParams(message.content);
+    return Response.json({ content, stop_reason: message.stop_reason, proof: content.length ? signTurn(content) : null }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     // Most specific first. Messages are generic on purpose: no upstream detail leaks.
     if (error instanceof Anthropic.RateLimitError) return fail(429, 'busy', 'The copilot is busy. Try again in a minute.', { 'Retry-After': '30' });
