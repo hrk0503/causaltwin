@@ -210,7 +210,8 @@ export function analyze(dataset: Dataset, scenario: Scenario | null, options: An
   const attribution = attributeRiskChange(ensemble.main, referenceRows, currentRows);
 
   // ---- 5. Smallest fix ----------------------------------------------------
-  const recommendation = recommendFixes(ensemble, currentRows, { targetRisk: options.targetRisk ?? 0.1 });
+  const refuted = experiments ? Object.entries(experiments.verdicts).filter(([, v]) => v === 'no-effect').map(([id]) => id) : [];
+  const recommendation = recommendFixes(ensemble, currentRows, { targetRisk: options.targetRisk ?? 0.1, refutedByExperiment: refuted });
 
   // ---- 6. Prediction check against the real simulator --------------------
   let predictionCheck: PredictionCheck | null = null;

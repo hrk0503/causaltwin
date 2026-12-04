@@ -74,3 +74,25 @@ describe('CausalTwin on CNC Line 4 (acceptance)', () => {
     expect(result.narrative.caveats.join(' ')).toMatch(/No simulator/);
   });
 });
+
+describe('CausalTwin on the Checkout API (acceptance, second domain)', () => {
+  // Same engine, different industry: proves nothing above is tuned to one scenario.
+  // Imported lazily inside the block so the factory suite stays independent.
+  const load = async () => (await import('../scenarios/cloud')).cloudScenario;
+
+  it('refutes both decoys, blames the cache TTL deploy, and keeps graph precision >= 90%', async () => {
+    const cloud = await load();
+    for (const seed of [3, 11]) {
+      const dataset = simulate(cloud, { samples: 3000, seed });
+      const { result } = analyze(dataset, cloud, { datasetSeed: seed, seed: 1 });
+      expect(result.variables.find((v) => v.id === 'log_volume')!.verdict).toBe('no-effect');
+      expect(result.variables.find((v) => v.id === 'gc_pause')!.verdict).toBe('no-effect');
+      expect(result.attribution.contributions[0].variableId).toBe('cache_ttl');
+      expect(result.scoreAfter!.skeletonPrecision).toBeGreaterThanOrEqual(0.9);
+      expect(result.scoreAfter!.skeletonRecall).toBeGreaterThanOrEqual(0.85);
+      // Never recommend something an experiment refuted.
+      const refuted = Object.entries(result.experiments!.verdicts).filter(([, v]) => v === 'no-effect').map(([id]) => id);
+      for (const fix of result.recommendation.fixes) expect(refuted).not.toContain(fix.variableId);
+    }
+  });
+});

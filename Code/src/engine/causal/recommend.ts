@@ -79,6 +79,8 @@ export interface FixCandidate {
   effectPer10Percent: number;
   /** Whether the variable has any causal path to the outcome in the graph. */
   hasCausalPath: boolean;
+  /** True when an experiment on the twin showed changing it does not affect the outcome. */
+  refutedByExperiment?: boolean;
 }
 
 /** The full recommendation. */
@@ -95,10 +97,16 @@ export interface Recommendation {
 export interface RecommendOptions {
   /** Desired failure probability after the fix (default 0.10). */
   targetRisk?: number;
-  /** Largest change considered, in percent (default 40). */
+  /** Largest change considered, in percent (default 150; each variable's min/max still bounds it). */
   maxPercent?: number;
   /** A 10% change that moves risk by less than this many points is "no effect". */
   negligibleRisk?: number;
+  /**
+   * Ids of variables an experiment found to have NO effect on the outcome. They
+   * are never recommended, even if the fitted model disagrees: a direct
+   * experiment outranks an estimate from passive data.
+   */
+  refutedByExperiment?: string[];
 }
 
 /**
@@ -109,7 +117,7 @@ export interface RecommendOptions {
  */
 export function recommendFixes(ensemble: ModelEnsemble, rows: number[], options: RecommendOptions = {}): Recommendation {
   const targetRisk = options.targetRisk ?? 0.1;
-  const maxPercent = options.maxPercent ?? 40;
+  const maxPercent = options.maxPercent ?? 150;
   const negligible = options.negligibleRisk ?? 0.005;
   const model = ensemble.main;
   const vars = model.dataset.variables;
@@ -128,7 +136,8 @@ export function recommendFixes(ensemble: ModelEnsemble, rows: number[], options:
     const sign = up <= down ? 1 : -1;
     const effectPer10Percent = Math.min(up, down) - baselineRisk;
     const hasCausalPath = ancestors.has(i);
-    if (!hasCausalPath || effectPer10Percent > -negligible) {
+    const refuted = options.refutedByExperiment?.includes(spec.id) ?? false;
+    if (!hasCausalPath || refuted || effectPer10Percent > -negligible) {
       noEffect.push({
         variableId: spec.id,
         percent: 0,
@@ -139,6 +148,7 @@ export function recommendFixes(ensemble: ModelEnsemble, rows: number[], options:
         riskHigh: baselineRisk,
         effectPer10Percent: Math.min(0, effectPer10Percent),
         hasCausalPath,
+        refutedByExperiment: refuted,
       });
       return;
     }

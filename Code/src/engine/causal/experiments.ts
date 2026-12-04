@@ -18,7 +18,10 @@
  * DESIGN OF ONE EXPERIMENT
  * ------------------------
  * A randomised A/B test on the plant: arm A holds X at its 10th percentile, arm B
- * at its 90th, for `samplesPerArm` minutes each. Both arms use the SAME random seed
+ * at its 90th. The twin replays the whole observed period under each arm and the
+ * effect is measured on the CURRENT window only, so every experiment answers
+ * "what would this change do under today's conditions?" (an effect measured in a
+ * healthy past can be zero while the same change matters a lot now). Both arms use the SAME random seed
  * (common random numbers), so every difference between the arms is caused by the
  * intervention and nothing else. Each variable's mean is compared with a Welch
  * z-test; a change counts only if it is both statistically significant AND large
@@ -94,7 +97,10 @@ export interface ExperimentReport {
 export interface ExperimentOptions {
   /** Maximum experiments to run (each is cheap on a twin, costly on a real plant). */
   budget?: number;
+  /** Length of each replay (defaults to the dataset length). */
   samplesPerArm?: number;
+  /** Fraction of the replay, at its end, on which effects are measured (default 0.25). */
+  measureFraction?: number;
   seed?: number;
   /** p-value threshold for "moved". */
   alpha?: number;
@@ -118,7 +124,8 @@ export function runExperimentAgent(
   options: ExperimentOptions = {},
 ): ExperimentReport {
   const budget = options.budget ?? 6;
-  const samplesPerArm = options.samplesPerArm ?? 1500;
+  const samplesPerArm = options.samplesPerArm ?? dataset.columns[0].length;
+  const measureFrom = Math.floor(samplesPerArm * (1 - (options.measureFraction ?? 0.25)));
   const seed = options.seed ?? 1;
   const alpha = options.alpha ?? 0.001;
   const minEffect = options.minEffect ?? 0.08;
@@ -189,7 +196,8 @@ export function runExperimentAgent(
 
     // ---- 3. Measure every variable --------------------------------------
     const effects: MeasuredEffect[] = vars.map((spec, i) => {
-      const res = compareMeans(armHigh.columns[i], armLow.columns[i]);
+      // Compare the arms on the current window only (today's operating conditions).
+      const res = compareMeans(armHigh.columns[i].slice(measureFrom), armLow.columns[i].slice(measureFrom));
       const standardizedDifference = res.difference / sds[i];
       const floor = i === outcome ? minRiskEffect / sds[i] : minEffect;
       return {

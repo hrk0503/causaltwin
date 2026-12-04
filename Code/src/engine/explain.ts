@@ -44,7 +44,12 @@ export function buildNarrative(result: AnalysisResult): Narrative {
   // Decoy = the variable most correlated with failure that has no causal effect.
   const decoy = [...result.variables]
     .filter((v) => v.id !== result.outcomeId && (!v.causalPathToOutcome || v.verdict === 'no-effect'))
-    .sort((a, b) => Math.abs(b.correlationWithOutcome) - Math.abs(a.correlationWithOutcome))[0];
+    // Prefer decoys an experiment actually refuted (stronger evidence), then by correlation.
+    .sort(
+      (a, b) =>
+        Number(b.verdict === 'no-effect') - Number(a.verdict === 'no-effect') ||
+        Math.abs(b.correlationWithOutcome) - Math.abs(a.correlationWithOutcome),
+    )[0];
   const decoyIsTempting = decoy && Math.abs(decoy.correlationWithOutcome) >= 0.2;
 
   const best = recommendation.fixes.find((f) => f.reachable) ?? recommendation.fixes[0];

@@ -25,7 +25,15 @@
  * by intervening on the digital twin.
  */
 
-import { correlationMatrix, fisherZPValue, logisticLikelihoodRatioPValue, partialCorrelation, type Matrix } from '../core/stats';
+import {
+  correlationMatrix,
+  fisherZPValue,
+  lagCorrelationMatrix,
+  logisticLikelihoodRatioPValue,
+  partialCorrelation,
+  residualAutocorrelation,
+  type Matrix,
+} from '../core/stats';
 import { MixedGraph, combinations } from './graph';
 
 /** Tuning knobs for one PC run. */
@@ -46,7 +54,8 @@ export interface PcOptions {
    * Time series are not independent draws: two slowly drifting signals look
    * correlated by accident ("nonsense correlation", Yule 1926). Bartlett's
    * correction shrinks n to n_eff = n * (1 - a_i*a_j) / (1 + a_i*a_j), where a is
-   * each series' lag-1 autocorrelation, so slow signals need stronger evidence.
+   * the lag-1 autocorrelation of each variable's residual given the conditioning
+   * set, so slow signals need stronger evidence.
    */
   autocorrelationCorrection?: boolean;
 }
@@ -95,11 +104,15 @@ export function runPc(columns: number[][], options: PcOptions = {}): PcResult {
   const sepsets: (number[] | null)[][] = Array.from({ length: p }, () => new Array(p).fill(null));
   const edgePValue: number[][] = Array.from({ length: p }, () => new Array<number>(p).fill(0));
   let testsRun = 0;
-  // Per-variable lag-1 autocorrelation, used by the effective-sample-size correction.
-  const auto = options.autocorrelationCorrection === false ? null : columns.map(lag1Autocorrelation);
-  const effectiveN = (a: number, b: number) => {
-    if (!auto) return n;
-    const ab = auto[a] * auto[b];
+  // Effective-sample-size correction for autocorrelated series (Bartlett). The
+  // autocorrelation used is that of each variable's RESIDUAL given the conditioning
+  // set, computed from the lag-1 cross-correlation matrix (PCMCI-style idea): a
+  // trend already explained by S does not count against the test.
+  const lag = options.autocorrelationCorrection === false ? null : lagCorrelationMatrix(columns);
+  const clampAcf = (x: number) => Math.max(0, Math.min(0.98, x));
+  const effectiveN = (a: number, b: number, given: readonly number[]) => {
+    if (!lag) return n;
+    const ab = clampAcf(residualAutocorrelation(corr, lag, a, given)) * clampAcf(residualAutocorrelation(corr, lag, b, given));
     return Math.max(10, (n * (1 - ab)) / (1 + ab));
   };
 
@@ -118,7 +131,7 @@ export function runPc(columns: number[][], options: PcOptions = {}): PcResult {
         anyTestable = true;
         for (const subset of combinations(candidates, k)) {
           const r = partialCorrelation(corr, a, b, subset);
-          const pValue = fisherZPValue(r, effectiveN(a, b), subset.length);
+          const pValue = fisherZPValue(r, effectiveN(a, b, subset), subset.length);
           testsRun++;
           // Track the weakest evidence for dependence among all tests of this pair.
           edgePValue[i][j] = edgePValue[j][i] = Math.max(edgePValue[i][j], pValue);

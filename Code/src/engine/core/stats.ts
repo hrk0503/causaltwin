@@ -108,6 +108,54 @@ export function correlationMatrix(columns: ArrayLike<number>[]): Matrix {
   return corr;
 }
 
+/**
+ * Lag-1 cross-correlation matrix: L[a][b] = corr(x_a(t), x_b(t-1)) on z-scores.
+ * Together with the ordinary correlation matrix it gives the lag-1
+ * autocorrelation of ANY linear residual in O(k^2) (see residualAutocorrelation),
+ * without touching the raw data again.
+ */
+export function lagCorrelationMatrix(columns: ArrayLike<number>[]): Matrix {
+  const p = columns.length;
+  const n = p === 0 ? 0 : columns[0].length;
+  const z = columns.map((col) => {
+    const m = mean(col);
+    const s = std(col) || 1;
+    return Float64Array.from({ length: n }, (_, i) => (col[i] - m) / s);
+  });
+  const L: Matrix = Array.from({ length: p }, () => new Array<number>(p).fill(0));
+  for (let a = 0; a < p; a++) {
+    for (let b = 0; b < p; b++) {
+      let dot = 0;
+      for (let t = 1; t < n; t++) dot += z[a][t] * z[b][t - 1];
+      L[a][b] = dot / Math.max(1, n - 1);
+    }
+  }
+  return L;
+}
+
+/**
+ * Lag-1 autocorrelation of the residual of variable i after linear regression on
+ * the set S, computed from the correlation matrix R and the lag matrix L:
+ *   e = z_i - b'z_S,  b = R_SS^-1 R_Si
+ *   acf(e) = [L_ii - b'L_Si - L_iS b + b'L_SS b] / [1 - R_iS b]
+ * This is what matters for a conditional-independence test: a slow trend that the
+ * conditioning set already explains should not shrink the effective sample size.
+ */
+export function residualAutocorrelation(R: Matrix, L: Matrix, i: number, S: readonly number[]): number {
+  if (S.length === 0) return L[i][i];
+  const Rss = S.map((a) => S.map((b) => R[a][b] + (a === b ? 1e-9 : 0)));
+  const b = solve(Rss, S.map((a) => R[a][i]));
+  if (!b) return L[i][i];
+  let num = L[i][i];
+  let den = 1;
+  S.forEach((sa, k) => {
+    num -= b[k] * (L[sa][i] + L[i][sa]);
+    den -= b[k] * R[i][sa];
+    S.forEach((sb, l) => (num += b[k] * b[l] * L[sa][sb]));
+  });
+  return den <= 1e-9 ? 0 : num / den;
+}
+
 // ---------------------------------------------------------------------------
 // Linear algebra
 // ---------------------------------------------------------------------------
