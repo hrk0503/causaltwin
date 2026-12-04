@@ -1,26 +1,221 @@
-@import "tailwindcss";
+/*
+ * ===========================================================================
+ * CausalTwin design system — global tokens and base styles
+ * ===========================================================================
+ *
+ * VISUAL WORLD: "engineering notebook". Warm paper, dark ink, and colour used
+ * only where it carries meaning:
+ *   ember  = a cause / the causal path to failure / the failure itself
+ *   teal   = a fix / a healthy state / a verified finding
+ *   stone  = a decoy (correlated, not causal) — deliberately quiet
+ *
+ * Light theme on purpose: the use scene is judges and engineers on laptops and
+ * projectors in bright rooms, where dark UIs wash out.
+ *
+ * All colours are CSS variables so a dark theme is a token swap, not a rewrite.
+ * Contrast targets (checked): body text ≥ 4.5:1, large text ≥ 3:1 on --paper.
+ */
 
+@import 'tailwindcss';
+
+/* ---- Design tokens ------------------------------------------------------ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Surfaces */
+  --paper: #f5f2eb; /* page background */
+  --paper-2: #ece7dc; /* second neutral layer: toolbars, rails */
+  --card: #fbfaf6; /* raised surfaces */
+  --line: #ddd6c8; /* hairlines */
+  --line-2: #c8bfad; /* stronger dividers, inactive outlines */
+
+  /* Ink */
+  --ink: #1d1b17; /* primary text (16.1:1 on paper) */
+  --ink-2: #47433b; /* secondary text (9.3:1) */
+  --muted: #6b6558; /* tertiary text (5.2:1) */
+
+  /* Meaning */
+  --ember: #c2410c; /* cause / failure (4.9:1 on paper) */
+  --ember-ink: #9a3412; /* ember text on ember-soft */
+  --ember-soft: #fbe5d6;
+  --teal: #0f766e; /* fix / verified (5.1:1) */
+  --teal-ink: #115e59;
+  --teal-soft: #d6efe9;
+  --stone: #8f897c; /* decoys */
+  --stone-soft: #e7e2d8;
+
+  /* Elevation: offset + soft blur, tinted to the paper hue */
+  --shadow-1: 0 1px 2px rgb(60 45 20 / 0.06), 0 4px 12px -6px rgb(60 45 20 / 0.12);
+  --shadow-2: 0 2px 4px rgb(60 45 20 / 0.06), 0 18px 40px -18px rgb(60 45 20 / 0.28);
+
+  /* Motion (Emil Kowalski curves) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Radii */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+
+  color-scheme: light;
 }
 
+/* Expose tokens to Tailwind utilities (bg-paper, text-ink, border-line, ...). */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-ember: var(--ember);
+  --color-ember-ink: var(--ember-ink);
+  --color-ember-soft: var(--ember-soft);
+  --color-teal: var(--teal);
+  --color-teal-ink: var(--teal-ink);
+  --color-teal-soft: var(--teal-soft);
+  --color-stone: var(--stone);
+  --color-stone-soft: var(--stone-soft);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', monospace;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --shadow-card: var(--shadow-1);
+  --shadow-float: var(--shadow-2);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ---- Base --------------------------------------------------------------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Browser surfaces carry the design too (selection, caret, focus, scrollbars). */
+::selection {
+  background: var(--ember-soft);
+  color: var(--ember-ink);
+}
+* {
+  caret-color: var(--ember);
+}
+:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+a {
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+/* Data is measured: tabular numerals line up in columns. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Balanced headings avoid single-word orphans. */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+/* Faint engineering-paper grid, used behind the graph canvas only. */
+.paper-grid {
+  background-image: linear-gradient(to right, rgb(120 100 60 / 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgb(120 100 60 / 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* ---- Motion primitives ------------------------------------------------- */
+
+/* Edges draw themselves once when a graph appears (stroke-dashoffset). */
+/* The arrowhead (an SVG marker) cannot be dash-animated, so the edge also fades
+   in: the head appears as the line arrives instead of waiting at the target. */
+@keyframes draw-edge {
+  from {
+    stroke-dashoffset: var(--len, 400);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* Gentle rise for content that changes state (not on every section). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise-in {
+  animation: rise-in 320ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+/* The failure node pulses softly: the one perpetual motion, and it means "at risk". */
+@keyframes risk-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+/* Skeleton shimmer for loading states. */
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--paper-2) 0%, var(--card) 50%, var(--paper-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: var(--r-sm);
+}
+
+/* Respect users who ask for less motion: everything becomes instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

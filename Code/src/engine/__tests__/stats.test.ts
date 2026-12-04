@@ -53,7 +53,12 @@ describe('linear algebra', () => {
   });
 
   it('returns null for a singular matrix', () => {
-    expect(invert([[1, 2], [2, 4]])).toBeNull();
+    expect(
+      invert([
+        [1, 2],
+        [2, 4],
+      ]),
+    ).toBeNull();
   });
 });
 

@@ -25,15 +25,7 @@
  * by intervening on the digital twin.
  */
 
-import {
-  correlationMatrix,
-  fisherZPValue,
-  lagCorrelationMatrix,
-  logisticLikelihoodRatioPValue,
-  partialCorrelation,
-  residualAutocorrelation,
-  type Matrix,
-} from '../core/stats';
+import { correlationMatrix, fisherZPValue, lagCorrelationMatrix, logisticLikelihoodRatioPValue, partialCorrelation, residualAutocorrelation, type Matrix } from '../core/stats';
 import { MixedGraph, combinations } from './graph';
 
 /** Tuning knobs for one PC run. */
@@ -124,7 +116,10 @@ export function runPc(columns: number[][], options: PcOptions = {}): PcResult {
     let anyTestable = false;
     for (const [i, j] of graph.pairs()) {
       // Try conditioning sets drawn from either endpoint's frozen neighbours.
-      for (const [a, b] of [[i, j], [j, i]] as const) {
+      for (const [a, b] of [
+        [i, j],
+        [j, i],
+      ] as const) {
         if (!graph.adj[a][b]) break; // already removed via the other endpoint
         const candidates = frozen[a].filter((x) => x !== b);
         if (candidates.length < k) continue;
@@ -231,13 +226,7 @@ export function applyMeekRules(graph: MixedGraph): void {
  *
  * Runs after PC. Only edges INTO the outcome are touched; returns the removed ids.
  */
-export function refineBinaryOutcomeParents(
-  graph: MixedGraph,
-  columns: number[][],
-  outcome: number,
-  alpha: number,
-  pValues?: number[][],
-): number[] {
+export function refineBinaryOutcomeParents(graph: MixedGraph, columns: number[][], outcome: number, alpha: number, pValues?: number[][]): number[] {
   const removed: number[] = [];
   const y = columns[outcome];
   const autoY = lag1Autocorrelation(y);

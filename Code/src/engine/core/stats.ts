@@ -144,7 +144,10 @@ export function lagCorrelationMatrix(columns: ArrayLike<number>[]): Matrix {
 export function residualAutocorrelation(R: Matrix, L: Matrix, i: number, S: readonly number[]): number {
   if (S.length === 0) return L[i][i];
   const Rss = S.map((a) => S.map((b) => R[a][b] + (a === b ? 1e-9 : 0)));
-  const b = solve(Rss, S.map((a) => R[a][i]));
+  const b = solve(
+    Rss,
+    S.map((a) => R[a][i]),
+  );
   if (!b) return L[i][i];
   let num = L[i][i];
   let den = 1;
@@ -401,12 +404,7 @@ export function logisticLogLikelihood(y: ArrayLike<number>, predictors: ArrayLik
  * freedom under H0, so p = P(chi2_1 > D) = 2 (1 - Phi(sqrt(D))).
  * @param scale Optional factor (n_eff / n) to deflate D for autocorrelated data.
  */
-export function logisticLikelihoodRatioPValue(
-  y: ArrayLike<number>,
-  others: ArrayLike<number>[],
-  candidate: ArrayLike<number>,
-  scale = 1,
-): number {
+export function logisticLikelihoodRatioPValue(y: ArrayLike<number>, others: ArrayLike<number>[], candidate: ArrayLike<number>, scale = 1): number {
   const reduced = fitLogistic(y, others);
   const full = fitLogistic(y, [...others, candidate]);
   const deviance = Math.max(0, 2 * (logisticLogLikelihood(y, [...others, candidate], full) - logisticLogLikelihood(y, others, reduced)));

@@ -94,9 +94,7 @@ export function topologicalOrder(scenario: Scenario): string[] {
 
 /** The ground-truth edge list of a scenario (parent -> child for every mechanism). */
 export function groundTruthEdges(scenario: Scenario): Edge[] {
-  return scenario.variables.flatMap((v) =>
-    (scenario.mechanisms[v.id]?.parents ?? []).map((parent) => ({ from: parent, to: v.id })),
-  );
+  return scenario.variables.flatMap((v) => (scenario.mechanisms[v.id]?.parents ?? []).map((parent) => ({ from: parent, to: v.id })));
 }
 
 /** Options for one simulation run. */

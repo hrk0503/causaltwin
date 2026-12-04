@@ -50,7 +50,10 @@ describe('PC-stable', () => {
     const cols = sem(2000, 4, [() => 0, (v) => 0.7 * v[0], (v) => 0.7 * v[0], (v) => 0.6 * v[1] + 0.6 * v[2]]);
     const a = runPc(cols, { autocorrelationCorrection: false }).graph;
     const perm = [3, 1, 0, 2];
-    const b = runPc(perm.map((i) => cols[i]), { autocorrelationCorrection: false }).graph;
+    const b = runPc(
+      perm.map((i) => cols[i]),
+      { autocorrelationCorrection: false },
+    ).graph;
     for (let i = 0; i < 4; i++) {
       for (let j = 0; j < 4; j++) expect(b.adj[perm.indexOf(i)][perm.indexOf(j)]).toBe(a.adj[i][j]);
     }

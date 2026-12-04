@@ -91,7 +91,9 @@ describe('CausalTwin on the Checkout API (acceptance, second domain)', () => {
       expect(result.scoreAfter!.skeletonPrecision).toBeGreaterThanOrEqual(0.9);
       expect(result.scoreAfter!.skeletonRecall).toBeGreaterThanOrEqual(0.85);
       // Never recommend something an experiment refuted.
-      const refuted = Object.entries(result.experiments!.verdicts).filter(([, v]) => v === 'no-effect').map(([id]) => id);
+      const refuted = Object.entries(result.experiments!.verdicts)
+        .filter(([, v]) => v === 'no-effect')
+        .map(([id]) => id);
       for (const fix of result.recommendation.fixes) expect(refuted).not.toContain(fix.variableId);
     }
   });

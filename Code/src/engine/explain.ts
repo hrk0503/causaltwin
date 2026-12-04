@@ -22,6 +22,17 @@ export interface Narrative {
   caveats: string[];
 }
 
+/**
+ * Lower-cases a label for use mid-sentence while keeping acronyms intact:
+ * "Coolant flow" -> "coolant flow", "Cache TTL" -> "cache TTL", "GC pause" -> "GC pause".
+ */
+export function inline(label: string): string {
+  return label
+    .split(' ')
+    .map((word) => (word.length > 1 && word === word.toUpperCase() && /[A-Z]/.test(word) ? word : word.toLowerCase()))
+    .join(' ');
+}
+
 /** Formats a probability (0..1) as a whole percent. */
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -45,11 +56,7 @@ export function buildNarrative(result: AnalysisResult): Narrative {
   const decoy = [...result.variables]
     .filter((v) => v.id !== result.outcomeId && (!v.causalPathToOutcome || v.verdict === 'no-effect'))
     // Prefer decoys an experiment actually refuted (stronger evidence), then by correlation.
-    .sort(
-      (a, b) =>
-        Number(b.verdict === 'no-effect') - Number(a.verdict === 'no-effect') ||
-        Math.abs(b.correlationWithOutcome) - Math.abs(a.correlationWithOutcome),
-    )[0];
+    .sort((a, b) => Number(b.verdict === 'no-effect') - Number(a.verdict === 'no-effect') || Math.abs(b.correlationWithOutcome) - Math.abs(a.correlationWithOutcome))[0];
   const decoyIsTempting = decoy && Math.abs(decoy.correlationWithOutcome) >= 0.2;
 
   const best = recommendation.fixes.find((f) => f.reachable) ?? recommendation.fixes[0];
@@ -58,54 +65,48 @@ export function buildNarrative(result: AnalysisResult): Narrative {
   let headline: string;
   if (root && rise > 0.01) {
     const direction = root.ownDrift < 0 ? 'falling' : 'rising';
-    headline = `${outcomeLabel} risk is up because ${label(root.variableId).toLowerCase()} is ${direction}`;
-    headline += decoyIsTempting ? ` — not because of ${label(decoy.id).toLowerCase()}.` : '.';
+    headline = `${outcomeLabel} risk is up because ${inline(label(root.variableId))} is ${direction}`;
+    headline += decoyIsTempting ? ` — not because of ${inline(label(decoy.id))}.` : '.';
   } else if (best) {
-    headline = `${outcomeLabel} risk is driven mainly by ${label(best.variableId).toLowerCase()}.`;
+    headline = `${outcomeLabel} risk is driven mainly by ${inline(label(best.variableId))}.`;
   } else {
-    headline = `No actionable cause of ${outcomeLabel.toLowerCase()} was found in this data.`;
+    headline = `No actionable cause of ${inline(outcomeLabel)} was found in this data.`;
   }
 
   // ---- Summary ---------------------------------------------------------
   const parts: string[] = [];
   parts.push(`${outcomeLabel} risk went from ${pct(attribution.referenceRisk)} to ${pct(attribution.currentRisk)} between the first and the latest window.`);
   if (root && rise > 0.01) {
-    parts.push(
-      `About ${pct(rootShare)} of that rise traces back to ${label(root.variableId).toLowerCase()}, which moved ${signedPct(root.driftPercent)}.`,
-    );
+    parts.push(`About ${pct(rootShare)} of that rise traces back to ${inline(label(root.variableId))}, which moved ${signedPct(root.driftPercent)}.`);
   }
   if (best) {
     parts.push(
       best.reachable
-        ? `Smallest fix: change ${label(best.variableId).toLowerCase()} by ${signedPct(best.percent)} to bring risk to about ${pct(best.predictedRisk)} (90% range ${pct(best.riskLow)}–${pct(best.riskHigh)}).`
-        : `No single change within ±${Math.abs(best.percent)}% reaches the ${pct(recommendation.targetRisk)} target; the strongest lever is ${label(best.variableId).toLowerCase()} (${signedPct(best.percent)} → ${pct(best.predictedRisk)}).`,
+        ? `Smallest fix: change ${inline(label(best.variableId))} by ${signedPct(best.percent)} to bring risk to about ${pct(best.predictedRisk)} (90% range ${pct(best.riskLow)}–${pct(best.riskHigh)}).`
+        : `No single change within ±${Math.abs(best.percent)}% reaches the ${pct(recommendation.targetRisk)} target; the strongest lever is ${inline(label(best.variableId))} (${signedPct(best.percent)} → ${pct(best.predictedRisk)}).`,
     );
   }
 
   // When the smallest fix is not the root cause, also name the root-cause repair.
   const rootFix = root ? recommendation.fixes.find((f) => f.variableId === root.variableId && f.reachable) : undefined;
   if (best && rootFix && rootFix !== best) {
-    parts.push(
-      `To repair the root cause instead, change ${label(rootFix.variableId).toLowerCase()} by ${signedPct(rootFix.percent)} (risk about ${pct(rootFix.predictedRisk)}).`,
-    );
+    parts.push(`To repair the root cause instead, change ${inline(label(rootFix.variableId))} by ${signedPct(rootFix.percent)} (risk about ${pct(rootFix.predictedRisk)}).`);
   }
 
   // ---- Bullets -----------------------------------------------------------
   if (decoyIsTempting) {
     const tested = decoy.verdict === 'no-effect';
     bullets.push(
-      `${decoy.label} correlates ${decoy.correlationWithOutcome.toFixed(2)} with ${outcomeLabel.toLowerCase()}s, yet ` +
+      `${decoy.label} correlates ${decoy.correlationWithOutcome.toFixed(2)} with ${inline(outcomeLabel)}s, yet ` +
         (tested ? 'an experiment on the twin showed changing it does nothing.' : 'the causal graph has no path from it to the failure.'),
     );
   }
   for (const f of recommendation.noEffect.slice(0, 3)) {
     if (decoy && f.variableId === decoy.id) continue;
-    bullets.push(`Changing ${label(f.variableId).toLowerCase()} would not reduce ${outcomeLabel.toLowerCase()} risk.`);
+    bullets.push(`Changing ${inline(label(f.variableId))} would not reduce ${inline(outcomeLabel)} risk.`);
   }
   if (predictionCheck) {
-    bullets.push(
-      `Prediction check: the twin predicted ${pct(predictionCheck.predictedRisk)} after the fix; replaying the real system gave ${pct(predictionCheck.actualRisk)}.`,
-    );
+    bullets.push(`Prediction check: the twin predicted ${pct(predictionCheck.predictedRisk)} after the fix; replaying the real system gave ${pct(predictionCheck.actualRisk)}.`);
   }
   if (result.scoreAfter) {
     const s = result.scoreAfter;

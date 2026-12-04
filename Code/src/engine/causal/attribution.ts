@@ -81,9 +81,7 @@ export function attributeRiskChange(model: CausalModel, referenceRows: number[],
     const causal = ancestors.has(i);
     // Own drift: roots shift as a whole; other nodes only by their unexplained part.
     const residuals = model.nodes[i].residuals;
-    const ownDrift = residuals
-      ? mean(currentRows.map((r) => residuals[r])) - mean(referenceRows.map((r) => residuals[r]))
-      : currentMean - referenceMean;
+    const ownDrift = residuals ? mean(currentRows.map((r) => residuals[r])) - mean(referenceRows.map((r) => residuals[r])) : currentMean - referenceMean;
     let contribution = 0;
     if (causal) {
       // Counterfactual: undo this variable's own drift only, keep everything else as now.

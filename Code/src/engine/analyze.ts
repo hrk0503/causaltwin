@@ -111,13 +111,7 @@ export function tierOf(spec: VariableSpec): number {
 }
 
 /** Converts a mixed graph into edge records with evidence attached. */
-function toEdges(
-  graph: MixedGraph,
-  ids: string[],
-  stability: { adjacency: number[][]; direction: number[][] },
-  pValues: number[][],
-  verified: Set<string>,
-): DiscoveredEdge[] {
+function toEdges(graph: MixedGraph, ids: string[], stability: { adjacency: number[][]; direction: number[][] }, pValues: number[][], verified: Set<string>): DiscoveredEdge[] {
   const edges: DiscoveredEdge[] = [];
   for (const [i, j] of graph.pairs()) {
     const directed = graph.isDirected(i, j) ? [i, j] : graph.isDirected(j, i) ? [j, i] : null;
@@ -178,9 +172,7 @@ export function analyze(dataset: Dataset, scenario: Scenario | null, options: An
 
   // ---- 2. Experiments on the twin (simulated systems only) ----------------
   const finalGraph = pc.graph.clone();
-  const experiments = scenario
-    ? runExperimentAgent(scenario, dataset, finalGraph, { budget: options.experimentBudget ?? 6, seed: seed + 101 })
-    : null;
+  const experiments = scenario ? runExperimentAgent(scenario, dataset, finalGraph, { budget: options.experimentBudget ?? 6, seed: seed + 101 }) : null;
   const graph = toEdges(finalGraph, ids, boot, pc.edgePValue, new Set(experiments?.verifiedEdges ?? []));
 
   // ---- 3. Fit the learned twin -------------------------------------------
@@ -197,9 +189,7 @@ export function analyze(dataset: Dataset, scenario: Scenario | null, options: An
       const node = ensemble.main.nodes[to];
       const k = node.parents.indexOf(from);
       if (k < 0) continue;
-      e.strength = node.linear
-        ? (node.linear.coefficients[k] * sds[from]) / sds[to]
-        : (node.logistic?.coefficients[k] ?? 0) * sds[from]; // log-odds per SD
+      e.strength = node.linear ? (node.linear.coefficients[k] * sds[from]) / sds[to] : (node.logistic?.coefficients[k] ?? 0) * sds[from]; // log-odds per SD
     }
   }
 
@@ -210,7 +200,11 @@ export function analyze(dataset: Dataset, scenario: Scenario | null, options: An
   const attribution = attributeRiskChange(ensemble.main, referenceRows, currentRows);
 
   // ---- 5. Smallest fix ----------------------------------------------------
-  const refuted = experiments ? Object.entries(experiments.verdicts).filter(([, v]) => v === 'no-effect').map(([id]) => id) : [];
+  const refuted = experiments
+    ? Object.entries(experiments.verdicts)
+        .filter(([, v]) => v === 'no-effect')
+        .map(([id]) => id)
+    : [];
   const recommendation = recommendFixes(ensemble, currentRows, { targetRisk: options.targetRisk ?? 0.1, refutedByExperiment: refuted });
 
   // ---- 6. Prediction check against the real simulator --------------------

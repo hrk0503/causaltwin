@@ -194,8 +194,7 @@ export const factoryScenario: Scenario = {
     // Heat balance: current heats, coolant removes heat, ambient sets the baseline.
     bearing_temp: {
       parents: ['motor_current', 'ambient_temp', 'coolant_flow'],
-      compute: ({ v, rng }) =>
-        58 + 2.4 * (v.motor_current - 12) + 0.8 * (v.ambient_temp - 24) - 1.2 * (v.coolant_flow - 37) + rng.normal(0, 1.8),
+      compute: ({ v, rng }) => 58 + 2.4 * (v.motor_current - 12) + 0.8 * (v.ambient_temp - 24) - 1.2 * (v.coolant_flow - 37) + rng.normal(0, 1.8),
     },
     // Protection trips with a logistic probability in bearing temperature.
     failure: {

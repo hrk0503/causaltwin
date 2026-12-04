@@ -117,12 +117,7 @@ export const edgeKey = (from: string, to: string) => `${from}|${to}`;
  * Runs the experiment agent. MUTATES `graph` (orients and corrects edges) — pass
  * a clone if the observational graph must be preserved.
  */
-export function runExperimentAgent(
-  scenario: Scenario,
-  dataset: Dataset,
-  graph: MixedGraph,
-  options: ExperimentOptions = {},
-): ExperimentReport {
+export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: MixedGraph, options: ExperimentOptions = {}): ExperimentReport {
   const budget = options.budget ?? 6;
   const samplesPerArm = options.samplesPerArm ?? dataset.columns[0].length;
   const measureFrom = Math.floor(samplesPerArm * (1 - (options.measureFraction ?? 0.25)));

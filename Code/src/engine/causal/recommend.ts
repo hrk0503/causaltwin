@@ -128,8 +128,7 @@ export function recommendFixes(ensemble: ModelEnsemble, rows: number[], options:
 
   vars.forEach((spec, i) => {
     if (!spec.actionable || i === model.outcomeIndex || spec.binary) return;
-    const riskAt = (percent: number) =>
-      predict(model, rows, [{ variableId: spec.id, mode: 'shift', percent }]).risk;
+    const riskAt = (percent: number) => predict(model, rows, [{ variableId: spec.id, mode: 'shift', percent }]).risk;
     // Pick the direction that lowers risk.
     const up = riskAt(10);
     const down = riskAt(-10);
@@ -178,8 +177,6 @@ export function recommendFixes(ensemble: ModelEnsemble, rows: number[], options:
   });
 
   // Reachable fixes first, smallest change first; then the rest by best risk.
-  fixes.sort((a, b) =>
-    a.reachable !== b.reachable ? (a.reachable ? -1 : 1) : a.reachable ? Math.abs(a.percent) - Math.abs(b.percent) : a.predictedRisk - b.predictedRisk,
-  );
+  fixes.sort((a, b) => (a.reachable !== b.reachable ? (a.reachable ? -1 : 1) : a.reachable ? Math.abs(a.percent) - Math.abs(b.percent) : a.predictedRisk - b.predictedRisk));
   return { targetRisk, baselineRisk, fixes, noEffect };
 }

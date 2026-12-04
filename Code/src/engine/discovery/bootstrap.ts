@@ -43,14 +43,7 @@ export function blockResample(n: number, blockLength: number, rng: Rng): number[
  * @param pcOptions Same options as the main discovery run (tiers, alpha, ...).
  * @param binaryOutcome Column of a 0/1 outcome to refine with a logistic test (-1 = none).
  */
-export function bootstrapEdges(
-  columns: number[][],
-  pcOptions: PcOptions,
-  rounds = 30,
-  seed = 1,
-  blockLength = 50,
-  binaryOutcome = -1,
-): BootstrapResult {
+export function bootstrapEdges(columns: number[][], pcOptions: PcOptions, rounds = 30, seed = 1, blockLength = 50, binaryOutcome = -1): BootstrapResult {
   const p = columns.length;
   const n = p ? columns[0].length : 0;
   const adjacency = Array.from({ length: p }, () => new Array<number>(p).fill(0));
