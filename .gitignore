@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# CausalTwin repository ignore rules.
+# Secrets must NEVER be committed: every .env file is ignored at every depth.
+# ---------------------------------------------------------------------------
+
+# Secrets and local environment
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and build output
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+build/
+coverage/
+**/coverage/
+*.tsbuildinfo
+.vercel
+
+# Test artefacts
+**/test-results/
+**/playwright-report/
+
+# OS / editor noise
+.DS_Store
+**/.DS_Store
+*.log
+npm-debug.log*
