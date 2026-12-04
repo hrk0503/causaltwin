@@ -97,4 +97,23 @@ describe('CausalTwin on the Checkout API (acceptance, second domain)', () => {
       for (const fix of result.recommendation.fixes) expect(refuted).not.toContain(fix.variableId);
     }
   });
+
+  // Robustness over consecutive seeds (not hand-picked). Guards the fixes made
+  // after the 20-seed audit: path repair, arrow refutation, drift-first testing.
+  it('is right about the root cause and the decoys across seeds 1–10', async () => {
+    const cloud = await load();
+    let roots = 0;
+    let predictionsClose = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { result } = analyze(simulate(cloud, { samples: 3000, seed }), cloud, { datasetSeed: seed });
+      const root = result.attribution.contributions.find((c) => c.causal && c.contribution > 0)?.variableId;
+      if (root === 'cache_ttl') roots++;
+      expect(result.experiments!.verdicts.log_volume).toBe('no-effect');
+      expect(result.experiments!.verdicts.gc_pause).toBe('no-effect');
+      const check = result.predictionCheck!;
+      if (Math.abs(check.predictedRisk - check.actualRisk) <= 0.05) predictionsClose++;
+    }
+    expect(roots).toBeGreaterThanOrEqual(9);
+    expect(predictionsClose).toBeGreaterThanOrEqual(8);
+  }, 30_000);
 });

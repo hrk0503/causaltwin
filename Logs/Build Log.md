@@ -27,3 +27,37 @@ Chronological record of what was done, what failed, and how it was fixed. This i
 - Root cause: coolant flow, 100% of the rise from 13% → 26%.
 - Smallest fix: coolant flow +12% → predicted 9.3% (90% range 8.9–9.8%). Real simulator replay: 8.4%.
 - Full analysis time: ~0.2 s.
+
+### 16:41 – 17:05 — second scenario and the app
+
+| Time | Role | What happened |
+|---|---|---|
+| 16:45 | Engineer | Added the Checkout API scenario (deploy cuts cache TTL 300 → 120 s; decoys log volume and GC pause). |
+| 16:46 | Tester | **Loop 6:** on the cloud scenario the raw autocorrelation correction removed real links, because the deploy's step change makes every series look autocorrelated. Fix: measure autocorrelation on the residuals given the conditioning set. |
+| 16:47 | Tester | **Loop 7:** experiments said "pod replicas: no effect" while the fix list recommended it. Cause: experiments ran under past conditions. Fix: replay the whole run, measure on the current window, and never recommend a refuted lever. 30/30 tests green. |
+| 16:50 | Designer | Set the visual language (warm paper, ember/teal/stone meaning, Geist + Instrument Serif) and built the primitives, graph layout and animated causal graph. |
+| 16:52 | Engineer | Engine moved into a Web Worker with a typed request protocol; copilot tool calls validated and clamped in the worker. |
+| 16:55 | Engineer | Built /twin: diagnosis band, graph panel, Fix / Why / Experiments / Correlation / Accuracy tabs, timeline, CSV upload and export. |
+| 16:56 | Tester | **Loop 8 (browser):** "Engine stopped." on load. Cause: React's development double-mount disposed the worker mid-request. Fix: ticket guard ignores superseded requests. |
+| 16:57 | Tester | **Loop 9 (browser):** every graph node stacked in one corner. Cause: the CSS entrance animation's `transform` overrode the SVG `transform` attribute. Fix: position on an outer group, animate an inner group. |
+| 16:58 | Tester | **Loop 10 (browser):** graph drawn at 1.7× scale; labels clipped. Fix: choose orientation by fit, cap upscaling at 1.15×, wider nodes. Headline said "cache ttl": acronyms now kept. Marketing campaign wrongly marked as a decoy: decoys now require an experiment. |
+| 16:59 | Tester | **Loop 11 (375 px phone):** panels overflowed sideways (grid items need `min-width: 0`); timeline text unreadable (viewBox scaling). Fix: chart drawn at measured pixel width. |
+| 17:00 | Engineer | Landing page: hero with live graph, "loudest signal is the wrong one", six-step method, self-grading table over 8 runs, limits, privacy, JSON-LD. Numbers computed at build time. |
+| 17:02 | Tester | `next build` OK (both routes static). ESLint flagged setState-in-effect: fixed with `useSyncExternalStore` and a reset key instead of effects. Prettier config added. Lint, types, 30 tests, build: all pass. Commit 8ccd911 pushed. |
+
+**Open item noted:** on seed 11 the current engine finds one extra link (precision 91%, SHD 1.5 → 1); earlier in the day it was SHD 0. Shown honestly on the landing page; investigate which link before the demo.
+
+### 17:05 – 17:25 — the 20-seed audit (loop 12–15)
+
+The landing page graded hand-picked seeds. Before trusting it, every claim was re-measured over 20 consecutive seeds per system.
+
+| Loop | Found | Fix | Result |
+|---|---|---|---|
+| 12 | Hero seed 11 had one fragile extra link (rush order → coolant flow, p = 0.008, present in only 37% of bootstrap re-runs) | Stability selection: report only links found in ≥ 50% of re-runs | Factory precision 97.7% → 98.2%, SHD 0.25 → 0.20 |
+| 13 | **Checkout API root cause right in only 14/20 runs.** In 4 runs an experiment proved TTL causes breaches but the passive graph had no TTL → failure path, so latency (a symptom) was blamed. In 2 runs the graph said "hit rate → TTL". | Path repair from experiment evidence; controls ordered before sensors | 18/20 |
+| 14 | Seed 12 never tested TTL; 4 runs had a worse "healthy past" than now (random campaigns) | Agent tests what drifted first; campaign load 550 → 320 req/s | 20/20 root cause, 19/20 risk rises |
+| 15 | Fix prediction off by up to 36 points on 3 runs: latency → database CPU was reversed, so adding pods looked like a cure | Arrow refutation: with common random numbers, a true child of a moved variable cannot stay exactly unchanged; flip such arrows. Remove repair links made redundant later | 19/20 predictions within 5 points; SHD after experiments 2.77 → 2.33 |
+
+**Final, 20 consecutive seeds each:** CNC Line 4: root cause 20/20, decoys refuted 20/20, recall 100%, precision 98%, prediction within 5 pts 20/20. Checkout API: root cause 19/20, decoys 20/20, recall 90%, precision 97%, SHD 2.52 → 2.33, prediction within 5 pts 19/20. The remaining cloud misses (a campaign inside the latest window; the weak traffic → hit-rate link) are stated on the landing page.
+
+Added a regression test over cloud seeds 1–10. 31/31 tests, lint, types and build pass.

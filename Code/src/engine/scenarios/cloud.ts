@@ -95,9 +95,11 @@ export const cloudScenario: Scenario = {
         return on ? (rng.bernoulli(1 / 120) ? 0 : 1) : rng.bernoulli(1 / 480) ? 1 : 0;
       },
     },
+    // A campaign adds ~320 req/s: survivable with a healthy cache, painful without
+    // one (so campaigns explain bursts, while the deploy explains the trend).
     traffic: {
       parents: ['campaign'],
-      compute: ({ v, t, rng }) => 900 + 550 * v.campaign + 140 * Math.sin((2 * Math.PI * t) / 360) + rng.normal(0, 70),
+      compute: ({ v, t, rng }) => 900 + 320 * v.campaign + 140 * Math.sin((2 * Math.PI * t) / 360) + rng.normal(0, 70),
     },
     // The deploy: TTL drops from ~300 s to ~120 s at DEPLOY_AT of the run.
     cache_ttl: {

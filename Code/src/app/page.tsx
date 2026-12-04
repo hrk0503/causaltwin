@@ -19,7 +19,7 @@ import { SITE, SITE_URL } from '@/lib/site';
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export default async function LandingPage() {
-  const { hero, scores } = await getShowcase();
+  const { hero, grades } = await getShowcase();
   const label = (id: string) => hero.variables.find((v) => v.id === id)?.label ?? id;
   const lower = (id: string) => label(id).toLowerCase();
   const fix = hero.recommendation.fixes[0];
@@ -28,10 +28,6 @@ export default async function LandingPage() {
   const experiments = hero.experiments?.experiments.length ?? 0;
   // Planted decoys that the experiments refuted (the story of the section below).
   const decoys = ranked.filter((v) => v.verdict === 'no-effect' && Math.abs(v.correlationWithOutcome) >= 0.2);
-  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-  const allRootsRight = scores.every((s) => s.rootCauseCorrect);
-  const allDecoysRefuted = scores.every((s) => s.decoysRefuted);
-  const maxPredErr = Math.max(...scores.map((s) => s.predictionError ?? 0));
 
   // Structured data: tells search engines this is a free web application.
   const jsonLd = {
@@ -230,21 +226,23 @@ export default async function LandingPage() {
               It grades itself, in public.
             </h2>
             <p className="mt-5 max-w-[64ch] text-[16px] leading-relaxed text-ink-2">
-              The built-in systems are simulated, so the true causal graph is known. These are the scores from {scores.length} independent runs, computed by the engine when this
-              page was built. Across them, the experiments cut the total number of graph mistakes from <span className="num text-ink">{sum(scores.map((s) => s.shdBefore))}</span>{' '}
-              to <span className="num text-teal-ink">{sum(scores.map((s) => s.shdAfter))}</span>.
+              The built-in systems are simulated, so the true causal graph is known and every answer can be checked. Each system below was run {grades[0].runs} times with seeds 1
+              to {grades[0].runs}, consecutive and not hand-picked, by the engine when this page was built.
             </p>
 
             <div className="mt-10 overflow-x-auto rounded-[var(--r-md)] border border-line">
-              <table className="w-full min-w-[720px] border-collapse text-[14px]">
-                <caption className="sr-only">Accuracy of the causal twin on simulated systems with known ground truth</caption>
-                <thead className="bg-paper text-left text-[12.5px] text-muted">
+              <table className="w-full min-w-[760px] border-collapse text-[14px]">
+                <caption className="sr-only">Accuracy of the causal twin on simulated systems with known ground truth, {grades[0].runs} runs each</caption>
+                <thead className="bg-paper text-left align-bottom text-[12.5px] text-muted">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-normal">
                       System
                     </th>
                     <th scope="col" className="px-4 py-3 font-normal">
-                      Run
+                      Root cause named correctly
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-normal">
+                      Decoys refuted by experiment
                     </th>
                     <th scope="col" className="px-4 py-3 font-normal">
                       Real links found
@@ -253,40 +251,42 @@ export default async function LandingPage() {
                       Links that are real
                     </th>
                     <th scope="col" className="px-4 py-3 font-normal">
-                      Mistakes (SHD), before → after experiments
+                      Graph mistakes per run, before → after experiments
                     </th>
                     <th scope="col" className="px-4 py-3 font-normal">
-                      Root cause
-                    </th>
-                    <th scope="col" className="px-4 py-3 font-normal">
-                      Fix prediction error
+                      Fix prediction within 5 points of replay
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {scores.map((s) => (
-                    <tr key={`${s.scenario}-${s.seed}`} className="border-t border-line">
-                      <th scope="row" className="px-4 py-2.5 text-left font-medium">
-                        {s.scenario.split(' · ')[0]}
+                  {grades.map((g) => (
+                    <tr key={g.scenario} className="border-t border-line">
+                      <th scope="row" className="px-4 py-3 text-left font-medium">
+                        {g.scenario.split(' · ')[0]}
                       </th>
-                      <td className="num px-4 py-2.5 text-ink-2">#{s.seed}</td>
-                      <td className="num px-4 py-2.5">{pct(s.recallAfter)}</td>
-                      <td className="num px-4 py-2.5">{pct(s.precisionAfter)}</td>
-                      <td className="num px-4 py-2.5">
-                        <span className="text-muted">{s.shdBefore}</span> → <span className="font-semibold text-teal-ink">{s.shdAfter}</span>
+                      <td className="num px-4 py-3">
+                        {g.rootCauseCorrect} / {g.runs}
                       </td>
-                      <td className="px-4 py-2.5">{s.rootCauseCorrect ? <span className="text-teal-ink">correct</span> : <span className="text-ember-ink">missed</span>}</td>
-                      <td className="num px-4 py-2.5 text-ink-2">{s.predictionError === null ? '—' : `${(s.predictionError * 100).toFixed(1)} pts`}</td>
+                      <td className="num px-4 py-3">
+                        {g.decoysRefuted} / {g.runs}
+                      </td>
+                      <td className="num px-4 py-3">{pct(g.recall)}</td>
+                      <td className="num px-4 py-3">{pct(g.precision)}</td>
+                      <td className="num px-4 py-3">
+                        <span className="text-muted">{g.shdBefore.toFixed(2)}</span> → <span className="font-semibold text-teal-ink">{g.shdAfter.toFixed(2)}</span>
+                      </td>
+                      <td className="num px-4 py-3">
+                        {g.predictionWithin5} / {g.runs} <span className="text-muted">(median gap {(g.medianPredictionError * 100).toFixed(1)} pts)</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-4 text-[13px] text-muted">
-              {allRootsRight ? 'Root cause named correctly in every run. ' : ''}
-              {allDecoysRefuted ? 'Every planted decoy was refuted by experiment. ' : ''}
-              Largest gap between predicted and replayed risk: <span className="num">{(maxPredErr * 100).toFixed(1)} points</span>. SHD counts missing, extra and reversed links
-              (lower is better).
+            <p className="mt-4 max-w-[80ch] text-[13px] leading-relaxed text-muted">
+              Graph mistakes (structural Hamming distance) count missing, extra and reversed links; lower is better. The Checkout API is the harder system: its weakest link
+              (traffic → cache hit rate) is often missed, and when a marketing campaign falls in the latest window the twin can underestimate how much traffic still hurts after the
+              fix. Those runs are counted above, not hidden.
             </p>
           </div>
         </section>

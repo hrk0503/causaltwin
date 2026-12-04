@@ -15,39 +15,34 @@ import { analyze, type AnalysisResult } from '@/engine/analyze';
 import { getScenario } from '@/engine/scenarios';
 import { simulate } from '@/engine/scenarios/scm';
 
-/** One row of the self-grading table. */
-export interface SeedScore {
+/** Aggregate self-grade of one built-in system over consecutive seeds. */
+export interface SystemGrade {
   scenario: string;
-  seed: number;
-  recallBefore: number;
-  recallAfter: number;
-  precisionAfter: number;
-  orientationBefore: number;
-  orientationAfter: number;
+  runs: number;
+  /** Seeds graded: 1..runs (consecutive, never hand-picked). */
+  recall: number;
+  precision: number;
   shdBefore: number;
   shdAfter: number;
-  /** Did the root cause match the scenario's planted fault? */
-  rootCauseCorrect: boolean;
-  /** Were all planted decoys refuted by experiment? */
-  decoysRefuted: boolean;
-  /** |predicted − replayed| risk after the recommended fix, in points (0..1). */
-  predictionError: number | null;
+  rootCauseCorrect: number;
+  decoysRefuted: number;
+  /** Runs whose fix prediction landed within 5 points of the simulator replay. */
+  predictionWithin5: number;
+  /** Median |predicted − replayed| risk, in points (0..1). */
+  medianPredictionError: number;
 }
 
 export interface Showcase {
   /** The featured run shown in the hero (factory, default seed). */
   hero: AnalysisResult;
-  scores: SeedScore[];
+  grades: SystemGrade[];
 }
 
 /** The planted root cause of each built-in scenario (what a correct diagnosis names). */
 const PLANTED_ROOT: Record<string, string> = { 'cnc-line-4': 'coolant_flow', 'checkout-api': 'cache_ttl' };
 
-/** Seeds graded on the landing page (the same seeds the test suite checks). */
-const GRADED: { scenarioId: string; seeds: number[] }[] = [
-  { scenarioId: 'cnc-line-4', seeds: [1, 2, 3, 7, 11, 42] },
-  { scenarioId: 'checkout-api', seeds: [3, 11] },
-];
+/** Runs per system. Seeds 1..RUNS: consecutive, so nothing is cherry-picked. */
+const RUNS = 20;
 
 /** Runs one scenario at one seed exactly as the browser app does. */
 function runScenario(scenarioId: string, seed: number): AnalysisResult {
@@ -60,30 +55,39 @@ export async function getShowcase(): Promise<Showcase> {
   'use cache';
   cacheLife('max');
 
-  const scores: SeedScore[] = [];
-  let hero: AnalysisResult | null = null;
-  for (const { scenarioId, seeds } of GRADED) {
+  const grades: SystemGrade[] = [];
+  for (const scenarioId of ['cnc-line-4', 'checkout-api']) {
     const scenario = getScenario(scenarioId)!;
-    for (const seed of seeds) {
+    const g = { recall: 0, precision: 0, shdBefore: 0, shdAfter: 0, root: 0, decoys: 0, within5: 0 };
+    const errors: number[] = [];
+    for (let seed = 1; seed <= RUNS; seed++) {
       const r = runScenario(scenarioId, seed);
-      if (scenarioId === 'cnc-line-4' && seed === 11) hero = r;
+      g.recall += r.scoreAfter!.skeletonRecall;
+      g.precision += r.scoreAfter!.skeletonPrecision;
+      g.shdBefore += r.scoreBefore!.shd;
+      g.shdAfter += r.scoreAfter!.shd;
       const root = r.attribution.contributions.find((c) => c.causal && c.contribution > 0)?.variableId;
-      const verdicts = r.experiments?.verdicts ?? {};
-      scores.push({
-        scenario: scenario.name,
-        seed,
-        recallBefore: r.scoreBefore!.skeletonRecall,
-        recallAfter: r.scoreAfter!.skeletonRecall,
-        precisionAfter: r.scoreAfter!.skeletonPrecision,
-        orientationBefore: r.scoreBefore!.orientationAccuracy,
-        orientationAfter: r.scoreAfter!.orientationAccuracy,
-        shdBefore: r.scoreBefore!.shd,
-        shdAfter: r.scoreAfter!.shd,
-        rootCauseCorrect: root === PLANTED_ROOT[scenarioId],
-        decoysRefuted: scenario.decoys.every((d) => verdicts[d] === 'no-effect'),
-        predictionError: r.predictionCheck ? Math.abs(r.predictionCheck.predictedRisk - r.predictionCheck.actualRisk) : null,
-      });
+      if (root === PLANTED_ROOT[scenarioId]) g.root++;
+      if (scenario.decoys.every((d) => r.experiments?.verdicts[d] === 'no-effect')) g.decoys++;
+      if (r.predictionCheck) {
+        const err = Math.abs(r.predictionCheck.predictedRisk - r.predictionCheck.actualRisk);
+        errors.push(err);
+        if (err <= 0.05) g.within5++;
+      }
     }
+    errors.sort((a, b) => a - b);
+    grades.push({
+      scenario: scenario.name,
+      runs: RUNS,
+      recall: g.recall / RUNS,
+      precision: g.precision / RUNS,
+      shdBefore: g.shdBefore / RUNS,
+      shdAfter: g.shdAfter / RUNS,
+      rootCauseCorrect: g.root,
+      decoysRefuted: g.decoys,
+      predictionWithin5: g.within5,
+      medianPredictionError: errors.length ? errors[Math.floor(errors.length / 2)] : 0,
+    });
   }
-  return { hero: hero!, scores };
+  return { hero: runScenario('cnc-line-4', 11), grades };
 }

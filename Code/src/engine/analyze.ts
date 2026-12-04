@@ -103,11 +103,15 @@ export interface Analysis {
   currentRows: number[];
 }
 
+/** Minimum bootstrap frequency for a link to be reported (stability selection). */
+const MIN_STABILITY = 0.5;
+
 /** Background-knowledge tier of a variable kind (see discovery/pc.ts). */
 export function tierOf(spec: VariableSpec): number {
-  if (spec.kind === 'environment' || spec.kind === 'event') return 0;
-  if (spec.kind === 'outcome') return 2;
-  return 1;
+  if (spec.kind === 'environment' || spec.kind === 'event') return 0; // nothing in the system causes these
+  if (spec.kind === 'control') return 1; // set-points: chosen by operators, not caused by readings
+  if (spec.kind === 'sensor') return 2;
+  return 3; // the failure outcome causes nothing
 }
 
 /** Converts a mixed graph into edge records with evidence attached. */
@@ -168,6 +172,10 @@ export function analyze(dataset: Dataset, scenario: Scenario | null, options: An
   // Binary failure outcome: re-test its parents with a logistic likelihood-ratio test.
   if (vars[outcome].binary) refineBinaryOutcomeParents(pc.graph, dataset.columns, outcome, alpha, pc.edgePValue);
   const boot = bootstrapEdges(dataset.columns, pcOptions, bootstrapRounds, seed, 50, vars[outcome].binary ? outcome : -1);
+  // Stability selection: a link found in fewer than half of the block-bootstrap
+  // re-runs depends on the particular sample, not on the system, so it is dropped.
+  // (It only just passed the significance test; one fixed alpha cannot see that.)
+  for (const [i, j] of [...pc.graph.pairs()]) if (boot.adjacency[i][j] < MIN_STABILITY) pc.graph.removeEdge(i, j);
   const observationalGraph = toEdges(pc.graph, ids, boot, pc.edgePValue, new Set());
 
   // ---- 2. Experiments on the twin (simulated systems only) ----------------

@@ -40,7 +40,7 @@
  * would settle, and run the highest scorer.
  */
 
-import { compareMeans, correlation, quantile, std } from '../core/stats';
+import { compareMeans, correlation, mean, quantile, std } from '../core/stats';
 import type { Dataset, Edge, Intervention } from '../core/types';
 import { applyMeekRules } from '../discovery/pc';
 import type { MixedGraph } from '../discovery/graph';
@@ -139,6 +139,17 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
   const experiments: ExperimentRecord[] = [];
   let stopReason = 'Budget reached.';
 
+  // Standardised drift of every variable between the first and last windows.
+  const n = dataset.columns[0].length;
+  const windowRows = Math.max(1, Math.floor(n * (options.measureFraction ?? 0.25)));
+  const drift = dataset.columns.map((col, i) => {
+    const sd = sds[i] || 1;
+    return Math.abs(mean(col.slice(n - windowRows)) - mean(col.slice(0, windowRows))) / sd;
+  });
+
+  /** Links added by path repair, re-checked at the end. */
+  const repairs: [number, number][] = [];
+
   for (let step = 1; step <= budget; step++) {
     // ---- 1. Choose the most informative experiment ----------------------
     let best = -1;
@@ -149,11 +160,14 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
       const openEdges = graph.neighbors(i).filter((j) => graph.isUndirected(i, j));
       const hasPath = outcome >= 0 && graph.hasDirectedPath(i, outcome);
       const r = Math.abs(corrWithOutcome[i]);
+      // Changed: how far the variable moved between the healthy past and now (in
+      // standard deviations). "Test what changed" is the first rule of diagnosis.
+      const shift = drift[i];
       // Suspect: correlates with failure but the graph shows no causal path. A decoy?
       const suspect = !hasPath && r > 0.15;
       // Candidate fix: on a causal path to failure; worth confirming before recommending.
       const candidate = hasPath;
-      const score = 3 * openEdges.length + (suspect ? 4 + 4 * r : 0) + (candidate ? 2 + 4 * r : 0);
+      const score = 3 * openEdges.length + (suspect ? 4 + 4 * r : 0) + (candidate ? 2 + 4 * r : 0) + 3 * Math.min(shift, 2);
       if (score > bestScore) {
         bestScore = score;
         best = i;
@@ -163,6 +177,8 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
           bestReason = `${label} correlates ${r.toFixed(2)} with failures, and whether it drives them hinges on an arrow passive data cannot settle (${label} — ${others}). One experiment answers both questions.`;
         } else if (suspect) {
           bestReason = `${label} correlates ${r.toFixed(2)} with failures, but the learned graph shows no causal path from it to the failure. Testing whether changing it would actually help.`;
+        } else if (shift >= 1 && !hasPath) {
+          bestReason = `${label} shifted by ${shift.toFixed(1)} standard deviations between the healthy past and now, yet the learned graph shows no path from it to failure. Testing whether that change matters.`;
         } else if (openEdges.length > 0) {
           bestReason = `Passive data cannot tell which way ${label} — ${others} points. One intervention on ${label} settles ${openEdges.length === 1 ? 'it' : 'all of them'}.`;
         } else {
@@ -235,6 +251,54 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
     }
     applyMeekRules(graph); // propagate the new arrows
 
+    // ---- 5. Refute arrows that the experiment contradicts ------------------
+    // If the experiment moved A but B, a supposed effect of A, did not respond,
+    // then A -> B is contradicted and the arrow is flipped (the dependence is real;
+    // its direction was wrong). Two levels of evidence count as "did not respond":
+    //  - exactly zero change: both arms share their random noise (common random
+    //    numbers), so any true child of A must differ at least slightly. Zero is
+    //    proof, however small A's move was;
+    //  - no significant change although A moved strongly (≥ 0.5 SD).
+    for (let a = 0; a < ids.length; a++) {
+      if (a === target || !effects[a].moved) continue;
+      const strong = Math.abs(effects[a].standardizedDifference) >= 0.5;
+      for (const b of graph.children(a)) {
+        if (b === target || b === outcome || effects[b].moved) continue;
+        const exactlyUnchanged = Math.abs(effects[b].difference) <= 1e-12 * (Math.abs(sds[b]) + 1);
+        if (!exactlyUnchanged && !(strong && effects[b].pValue >= 0.1)) continue;
+        graph.addUndirected(a, b);
+        if (graph.tryOrient(b, a)) {
+          corrected.push({ from: ids[b], to: ids[a] });
+          findings.push(
+            `${vars[a].label} moved strongly but ${vars[b].label} did not respond, so ${vars[a].label} cannot be driving it: corrected to ${vars[b].label} → ${vars[a].label}.`,
+          );
+        } else graph.orient(a, b); // flipping would create a cycle: keep the original arrow
+      }
+    }
+
+    // ---- 6. Repair missing causal paths ----------------------------------
+    // An experiment that moved Y proves the target is an ANCESTOR of Y. If the
+    // graph from passive data has no directed path target ~> Y (a weak link was
+    // missed), the interventional evidence wins: add target -> Y. Only the most
+    // upstream unreachable variables get a new arrow; anything downstream of them
+    // becomes reachable through them, which keeps the number of added links small.
+    const added: Edge[] = [];
+    for (let guard = 0; guard < ids.length; guard++) {
+      const missing = effects.map((e, j) => j).filter((j) => j !== target && effects[j].moved && !graph.hasDirectedPath(target, j));
+      const heads = missing.filter((j) => !missing.some((k) => k !== j && graph.hasDirectedPath(k, j)) && !graph.hasDirectedPath(j, target));
+      if (!heads.length) break;
+      for (const j of heads) {
+        graph.addUndirected(target, j); // replaces any undirected link between the pair
+
+        graph.orient(target, j);
+        added.push({ from: ids[target], to: ids[j] });
+        repairs.push([target, j]);
+        verified.add(edgeKey(ids[target], ids[j]));
+        findings.push(`${vars[j].label} responded, but passive data had no path from ${vars[target].label} to it: added ${vars[target].label} → ${vars[j].label}.`);
+      }
+    }
+    oriented.push(...added);
+
     // Verdict on the outcome.
     if (outcome >= 0) {
       const causes = outcomeEffect.moved;
@@ -260,6 +324,20 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
       oriented,
       corrected,
     });
+  }
+
+  // ---- Tidy up: drop repair links that later evidence made redundant -------
+  // A repair X -> Y was needed when no path X ~> Y existed. If later experiments
+  // restored such a path, the shortcut is no longer needed and would only blur the
+  // graph (an indirect effect drawn as a direct one).
+  for (const [x, y] of repairs) {
+    if (!graph.isDirected(x, y)) continue;
+    graph.removeEdge(x, y);
+    if (graph.hasDirectedPath(x, y)) verified.delete(edgeKey(ids[x], ids[y]));
+    else {
+      graph.addUndirected(x, y);
+      graph.orient(x, y);
+    }
   }
 
   return { experiments, verdicts, verifiedEdges: [...verified], stopReason };
