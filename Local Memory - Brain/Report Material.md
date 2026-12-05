@@ -29,7 +29,7 @@ Results:
 
 - It found no critical or high-risk problems.
 - It confirmed one medium and three low issues.
-- All four were fixed and tested: 54/54 tests, clean production build, commit 7e57b43.
+- All four were fixed and tested: 54/54 tests, clean production build, commit 81d21d1.
 
 **Verbatim, as reported to Harshit:**
 
