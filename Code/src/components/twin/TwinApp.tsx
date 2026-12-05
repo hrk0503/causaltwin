@@ -58,6 +58,7 @@ import {
   CaretDown,
   CaretRight,
   ChartLine,
+  ClockCounterClockwise,
   Check,
   CheckCircle,
   CircleNotch,
@@ -95,6 +96,8 @@ import { ExperimentLog } from './ExperimentLog';
 import { FixPanel } from './FixPanel';
 import { GraphPanel } from './GraphPanel';
 import { ReportDialog } from './ReportDialog';
+import { HistoryDialog } from './HistoryDialog';
+import { historyStore, summarizeRun } from '@/lib/history/store';
 import { UploadDialog } from './UploadDialog';
 import { WhyPanel } from './WhyPanel';
 import { Logo, Mark } from '@/components/ui/Mark';
@@ -190,6 +193,9 @@ export function TwinApp() {
   const [uploadOpen, setUploadOpen] = useState(false);
   /** The report format picker (opened from the toolbar's Report button). */
   const [reportOpen, setReportOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Identity of the run on screen, so the History window can mark it "Open now".
+  const [currentKey, setCurrentKey] = useState<string | null>(null);
   // Section navigation. Wide screens: the left panel, which the menu button hides
   // and shows (remembered across visits, read through a tiny external store so the
   // server render, always "open", and the first client paint agree). Narrow
@@ -258,6 +264,20 @@ export function TwinApp() {
       if (my !== ticket.current) return;
       setPayload(data);
       setRunId((r) => r + 1);
+      // Every finished analysis goes into this browser's run history (a summary
+      // only: never the data itself). Storage problems never break the analysis.
+      try {
+        const scenario = next.kind === 'scenario' ? SCENARIOS.find((s) => s.id === next.scenarioId) : undefined;
+        const summary = summarizeRun(data.result, {
+          source: next.kind === 'scenario' ? { kind: 'scenario', scenarioId: next.scenarioId, seed: next.seed } : { kind: 'upload' },
+          sourceName: scenario ? splitName(scenario.name)[0] : next.kind === 'upload' ? next.name : 'Uploaded data',
+          at: new Date(),
+        });
+        historyStore.addRun(summary);
+        setCurrentKey(summary.key);
+      } catch {
+        setCurrentKey(null);
+      }
       setStatus('ready');
       setSelected(null);
       // The Accuracy tab only exists for simulated data; fall back if it vanished.
@@ -318,6 +338,10 @@ export function TwinApp() {
 
   const onUpload = (dataset: Dataset, name: string) => {
     setUploadOpen(false);
+    historyStore.log(
+      'upload',
+      `Uploaded ${name} (${dataset.variables.length} columns, ${(dataset.columns[0]?.length ?? 0).toLocaleString('en-US')} rows; analysed on this device)`,
+    );
     run({ type: 'analyze-dataset', dataset }, { kind: 'upload', name });
     window.history.replaceState(null, '', window.location.pathname);
   };
@@ -487,6 +511,17 @@ export function TwinApp() {
             >
               <span className="max-lg:sr-only">Tour</span>
             </Button>
+            {/* Run history and activity log (this browser only). */}
+            <Button
+              size="sm"
+              variant="quiet"
+              icon={<ClockCounterClockwise size={16} weight="bold" />}
+              onClick={() => setHistoryOpen(true)}
+              aria-haspopup="dialog"
+              title="Past runs, comparisons and the activity log (kept in this browser)"
+            >
+              <span className="max-lg:sr-only">History</span>
+            </Button>
             {source.kind === 'scenario' && (
               <Button
                 size="sm"
@@ -513,7 +548,8 @@ export function TwinApp() {
               aria-haspopup="dialog"
               title="Export the diagnosis as a report"
             >
-              Report
+              {/* Phones narrower than 400 px cannot fit five buttons and the logo on one row: icon only there. */}
+              <span className="max-[399.98px]:sr-only">Report</span>
             </Button>
           </div>
         </div>
@@ -666,7 +702,16 @@ export function TwinApp() {
       <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onAnalyze={onUpload} onDownloadSample={downloadCsv} />
 
       {/* Report format picker (PDF, CSV, JSON…); mounted once a result exists. */}
-      {result && <ReportDialog open={reportOpen} onClose={() => setReportOpen(false)} result={result} sourceName={sourceName} />}
+      {result && (
+        <ReportDialog
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          result={result}
+          sourceName={sourceName}
+          onExported={(file) => historyStore.log('report', `Exported ${file} (${sourceName})`)}
+        />
+      )}
+      <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} onReopen={(id, seed) => runScenario(id, seed)} currentKey={currentKey} />
 
       {/* Floating chat (bottom-left), sharing the inline panel's conversation. Keyed on the
           carried-over question so the question box mounts with it already filled in. */}
@@ -701,6 +746,7 @@ function PageHeader({ source, result, status }: { source: Source; result: Analys
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      historyStore.log('link', `Copied the link to ${title}${source.kind === 'scenario' ? ` run #${source.seed}` : ''}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {

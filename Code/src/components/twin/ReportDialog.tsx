@@ -53,6 +53,8 @@ export interface ReportDialogProps {
   result: AnalysisResult;
   /** Human name of the data source, e.g. "CNC Line 4" or the uploaded file name. */
   sourceName: string;
+  /** Called after an export starts, with the file name (for the activity log). Optional. */
+  onExported?: (fileName: string) => void;
 }
 
 /** The export formats offered, in the order shown. */
@@ -95,7 +97,7 @@ function downloadText(name: string, text: string, type: string) {
 }
 
 /** The format picker dialog. See the file header. */
-export function ReportDialog({ open, onClose, result, sourceName }: ReportDialogProps) {
+export function ReportDialog({ open, onClose, result, sourceName, onExported }: ReportDialogProps) {
   // The report's facts outside the result: the source, the time and the run seed.
   // Captured when the dialog opens, so every file of one export carries the same time.
   const [meta, setMeta] = useState<ReportMeta | null>(null);
@@ -150,6 +152,7 @@ export function ReportDialog({ open, onClose, result, sourceName }: ReportDialog
     if (!model || !files) return;
     if (id === 'pdf') setPrinting(model);
     else downloadText(files[id].name, files[id].text, files[id].type);
+    onExported?.(id === 'pdf' && meta ? reportFilename(meta, 'pdf') : id === 'pdf' ? 'PDF report' : files[id].name);
     onClose();
   };
 
