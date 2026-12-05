@@ -4,7 +4,7 @@ Saved 5 Dec 2026 at Harshit's request: "save that in local memory and guide me a
 
 **When Harshit says "demo" (or "guide me for the demo"), Claude:**
 - reads this file, `Documents/Demo Script.md` and `Data/demo/README.md`;
-- checks that the app is running (localhost, or the live link https://causaltwin-eight.vercel.app);
+- checks that the app is running (localhost, or the live link https://causaltwin-hrk0503.vercel.app);
 - then guides him segment by segment: what to click, what to say, and what should appear on screen.
 - Before he records, Claude re-checks every number against the live screen. Never quote a number that is not on screen or in the test output.
 

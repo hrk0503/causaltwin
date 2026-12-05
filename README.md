@@ -15,7 +15,7 @@ An AI copilot (Claude) answers questions in plain language. It uses the engine's
 
 Built for the SpectoV hackathon challenge **SNH-AI-01, "CausalTwin: AI That Discovers Why a System Is Failing"**, by Harshit Kumar (individual entry). Built with AI assistance from Claude (Anthropic), as rule 07 allows.
 
-- **Live app: [causaltwin-eight.vercel.app](https://causaltwin-eight.vercel.app)** (free, no sign-up)
+- **Live app: [causaltwin-hrk0503.vercel.app](https://causaltwin-hrk0503.vercel.app)** (free, no sign-up)
 - Code: [`Code/`](Code/)
 
 ---
