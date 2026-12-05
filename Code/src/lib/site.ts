@@ -9,7 +9,7 @@
  */
 
 /** Public origin of the deployed site, without a trailing slash. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://causaltwin.vercel.app').replace(/\/+$/, '');
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://causaltwin-eight.vercel.app').replace(/\/+$/, '');
 
 export const SITE = {
   name: 'CausalTwin',
