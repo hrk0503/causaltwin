@@ -11,6 +11,9 @@
 export function formatRisk(p: number): string {
   const v = p * 100;
   if (!Number.isFinite(v)) return '—';
+  // Below 0.05% one decimal would print "0.0%", which reads as certainty that it
+  // never fails; say "<0.1%" instead (found 5 Dec by the QA pass on a +69% what-if).
+  if (v < 0.05) return '<0.1%';
   return `${v < 10 ? v.toFixed(1) : Math.round(v)}%`;
 }
 
@@ -30,7 +33,9 @@ export function formatPoints(delta: number): string {
 export function formatValue(x: number, unit = ''): string {
   const a = Math.abs(x);
   const s = a >= 1000 ? Math.round(x).toLocaleString('en-US') : a >= 100 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
-  return unit ? `${s.replace('-', '−')} ${unit}` : s.replace('-', '−');
+  const n = s.replace('-', '−');
+  // A percent sign sits on the number ("52.7%"), as everywhere else in the app; other units get a thin space.
+  return !unit ? n : unit === '%' ? `${n}%` : `${n} ${unit}`;
 }
 
 /** "3000" → "3,000". */

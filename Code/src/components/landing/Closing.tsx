@@ -94,7 +94,7 @@ export function FinalCta() {
             <CtaLink href="/twin" variant="light">
               Open the twin
             </CtaLink>
-            <CtaLink href="/twin" variant="ghostLight" arrow={false} icon={<FileCsv size={19} weight="duotone" aria-hidden />}>
+            <CtaLink href="/twin?upload=1" variant="ghostLight" arrow={false} icon={<FileCsv size={19} weight="duotone" aria-hidden />}>
               Try it on your own CSV
             </CtaLink>
           </div>
@@ -110,7 +110,7 @@ export function SiteFooter() {
     <footer className="border-t border-line bg-paper">
       <div className="mx-auto flex max-w-[1240px] flex-col gap-8 px-5 pb-28 pt-12 md:flex-row md:items-start md:justify-between md:px-8">
         <div className="max-w-[46ch]">
-          <Link href="/" aria-label="CausalTwin home" className="inline-block rounded-lg">
+          <Link href="/" aria-label="CausalTwin home" className="-mx-1.5 -my-1 inline-block rounded-lg px-1.5 py-1">
             <Logo />
           </Link>
           <p className="mt-4 text-[14px] leading-relaxed text-ink-2">
@@ -118,24 +118,25 @@ export function SiteFooter() {
             Built by Harshit Kumar for hackathon challenge <span className="whitespace-nowrap">SpectoV SNH-AI-01</span>
           </p>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-2 text-[14px]">
-          {[
-            { href: '/twin', label: 'Open the twin' },
-            { href: '#impact', label: 'Impact' },
-            { href: '#method', label: 'Method' },
-            { href: '#accuracy', label: 'Accuracy' },
-            { href: '#scale', label: 'Scale' },
-          ].map((l) =>
-            l.href.startsWith('/') ? (
-              <Link key={l.href} href={l.href} className="font-semibold text-ink underline-offset-4 hover:underline">
-                {l.label}
-              </Link>
-            ) : (
-              <a key={l.href} href={l.href} className="text-ink-2 underline-offset-4 hover:text-ink hover:underline">
-                {l.label}
-              </a>
-            ),
-          )}
+        {/* The app link on its own line, then the four page sections in an even 2 × 2 grid. */}
+        <nav aria-label="Footer" className="flex flex-col gap-3 text-[14px]">
+          <Link href="/twin" className="font-semibold text-ink underline-offset-4 hover:underline">
+            Open the twin
+          </Link>
+          <ul className="grid grid-cols-2 gap-x-12 gap-y-2">
+            {[
+              { href: '#impact', label: 'Impact' },
+              { href: '#method', label: 'Method' },
+              { href: '#accuracy', label: 'Accuracy' },
+              { href: '#scale', label: 'Scale' },
+            ].map((l) => (
+              <li key={l.href}>
+                <a href={l.href} className="text-ink-2 underline-offset-4 hover:text-ink hover:underline">
+                  {l.label}
+                </a>
+              </li>
+            ))}
+          </ul>
         </nav>
       </div>
     </footer>

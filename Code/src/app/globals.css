@@ -434,17 +434,15 @@ html.js-motion [data-reveal] {
 }
 
 /* ---------------------------------------------------------------------------
- * Guided tour: when the tour scrolls a highlighted panel into view, leave room
- * for the workspace's sticky toolbar so it never covers the panel's top edge.
- * The toolbar wraps onto two rows on phones, so it needs more room there.
+ * Section anchors (side panel, drawer, deep links, guided tour): leave room for
+ * the workspace's sticky top bar so it never covers a card's top edge. The bar's
+ * height changes with the width (it wraps onto two rows below ~1024 px), so
+ * TwinApp measures it into --ct-header-h; 72 px is the one-row height. A fixed
+ * 96 px used to clip the cards' tab strips at 768 px (found 5 Dec by the QA pass).
  * ------------------------------------------------------------------------- */
-[data-tour] {
-  scroll-margin-top: 168px;
-}
-@media (min-width: 640px) {
-  [data-tour] {
-    scroll-margin-top: 96px;
-  }
+[data-tour],
+.ct-anchor {
+  scroll-margin-top: calc(var(--ct-header-h, 72px) + 16px);
 }
 
 /* The workspace's section drawer (narrow screens) slides in from the left edge. */

@@ -51,6 +51,13 @@ import { Conversation, KeySettings, QuestionBox, Suggestions } from './CopilotVi
 import type { CopilotSession } from './useCopilotSession';
 import { askLink, LANDING_STARTERS } from '@/lib/copilot/starters';
 
+/** The greeting bubble's box (CSS px): width, a generous height, and its gap above the launcher's bottom. */
+const BUBBLE_W = 240;
+const BUBBLE_H = 92;
+const BUBBLE_OFFSET = 74;
+/** Things the bubble must never cover. */
+const READABLE = 'a, button, input, select, textarea, label, summary, h1, h2, h3, h4, p, li, td, th, figcaption, svg, img, canvas';
+
 /** sessionStorage flag: the greeting bubble has been shown in this tab. */
 const GREETED = 'causaltwin.copilot-greeted';
 
@@ -119,18 +126,48 @@ export function CopilotLauncher({
       /* storage blocked: show it, it is harmless */
     }
     if (shown || defaultOpen) return;
-    const show = setTimeout(() => {
+
+    // The bubble sits over the page, so it only appears where it hides nothing the
+    // reader needs: no link, button, field or text under the spot it would take.
+    // (Found 5 Dec by the QA pass: it covered the hero's "Take the 1-minute tour"
+    // link, and the footer credit when the reader was already at the bottom.)
+    const covers = () => {
+      const r = launcher.current?.getBoundingClientRect();
+      if (!r) return true;
+      const top = r.bottom - BUBBLE_OFFSET - BUBBLE_H;
+      for (let i = 0; i <= 4; i++)
+        for (let j = 0; j <= 3; j++) {
+          const el = document.elementFromPoint(r.left + (BUBBLE_W * i) / 4, top + (BUBBLE_H * j) / 3);
+          if (el && !launcher.current?.parentElement?.contains(el) && el.closest(READABLE) && !el.closest('[aria-hidden="true"]')) return true;
+        }
+      return false;
+    };
+
+    let hide = 0;
+    let tries = 0;
+    const timers: number[] = [];
+    const attempt = () => {
+      // Try again a little later (the reader may scroll to a clear spot), at most 6 times.
+      if (covers()) {
+        if (++tries < 6) timers.push(window.setTimeout(attempt, 2500));
+        return;
+      }
       setGreeting(true);
       try {
         sessionStorage.setItem(GREETED, '1');
       } catch {
         /* ignore */
       }
-    }, 3500);
-    const hide = setTimeout(() => setGreeting(false), 9_000); // ~5.5s on screen, then it gets out of the way
+      hide = window.setTimeout(() => setGreeting(false), 5500); // then it gets out of the way
+    };
+    timers.push(window.setTimeout(attempt, 3500));
+    // Once it shows, scrolling moves the page under it: it leaves rather than cover anything.
+    const leave = () => setGreeting(false);
+    window.addEventListener('scroll', leave, { passive: true });
     return () => {
-      clearTimeout(show);
+      for (const t of timers) clearTimeout(t);
       clearTimeout(hide);
+      window.removeEventListener('scroll', leave);
     };
   }, [defaultOpen]);
 

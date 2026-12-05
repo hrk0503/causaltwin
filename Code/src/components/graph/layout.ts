@@ -8,11 +8,19 @@
  *  1. Layering   — each node's layer is the length of the longest directed path
  *                  that reaches it (causes on the left, effects on the right). The
  *                  outcome is forced into the last layer: it is what we explain.
- *  2. Ordering   — inside each layer, nodes are sorted by the average position of
- *                  their neighbours (barycentre heuristic), sweeping forward and
- *                  backward a few times to reduce edge crossings.
- *  3. Placement  — layers are spread evenly along the main axis, nodes evenly
- *                  along the cross axis, centred.
+ *  2. Waypoints  — an edge that skips layers gets one invisible waypoint in every
+ *                  layer it crosses. Without them the edge was drawn as a single
+ *                  curve straight across whatever node sat in between (found 5 Dec
+ *                  by the QA pass: "coolant flow → bearing temperature" ran under
+ *                  three other nodes and read as "coolant flow → spindle speed").
+ *                  Waypoints take a narrow slot in their layer, so the edge runs
+ *                  through a gap between nodes, never under one.
+ *  3. Ordering   — inside each layer, nodes and waypoints are sorted by the average
+ *                  position of their neighbours (barycentre heuristic), sweeping
+ *                  forward and backward a few times to reduce edge crossings.
+ *  4. Placement  — layers are spread evenly along the main axis; inside a layer,
+ *                  each node takes its box size and each waypoint a narrow slot,
+ *                  centred.
  *
  * Pure function: same input, same coordinates. Runs in well under 1 ms for the
  * 10–20 node graphs this app draws.
@@ -38,6 +46,11 @@ export interface Positioned {
 
 export interface LayoutResult {
   nodes: Map<string, Positioned>;
+  /**
+   * Waypoints of edges that skip layers, keyed by `routeKey(from, to)`, in order
+   * from the source to the target. Edges between adjacent layers have no entry.
+   */
+  routes: Map<string, { x: number; y: number }[]>;
   width: number;
   height: number;
   orientation: 'horizontal' | 'vertical';
@@ -53,6 +66,12 @@ export interface LayoutOptions {
   siblingGap: number;
   padding: number;
 }
+
+/** Key of an edge in `LayoutResult.routes`. */
+export const routeKey = (from: string, to: string) => `${from}>${to}`;
+
+/** Cross-axis size of a waypoint's slot: a line's width plus some air. */
+const WAYPOINT_SLOT = 12;
 
 /** Computes node coordinates for a layered drawing of the graph. */
 export function layoutGraph(nodes: LayoutNode[], edges: LayoutEdge[], opts: LayoutOptions): LayoutResult {
@@ -93,12 +112,47 @@ export function layoutGraph(nodes: LayoutNode[], edges: LayoutEdge[], opts: Layo
   const layers: string[][] = Array.from({ length: layerCount }, () => []);
   for (const id of ids) layers[layer.get(id)!].push(id);
 
-  // ---- 2. Barycentre ordering ------------------------------------------------
+  // ---- 2. Waypoints for edges that skip layers ---------------------------------
+  // Each becomes a chain source → w1 → w2 … → target in the ordering graph, so the
+  // barycentre sweep places waypoints next to the nodes they connect.
+  const waypointsOf = new Map<string, string[]>();
+  const isWaypoint = new Set<string>();
+  const seenEdges = new Set<string>();
+  for (const e of edges) {
+    const key = routeKey(e.from, e.to);
+    if (seenEdges.has(key) || !layer.has(e.from) || !layer.has(e.to)) continue;
+    seenEdges.add(key);
+    const from = layer.get(e.from)!;
+    const to = layer.get(e.to)!;
+    if (to - from < 2) continue; // adjacent layers: nothing in between
+    const chain: string[] = [];
+    let prev = e.from;
+    for (let li = from + 1; li < to; li++) {
+      const w = `\u0000wp:${key}:${li}`; // cannot clash with a column id
+      isWaypoint.add(w);
+      layers[li].push(w);
+      parents.set(w, [prev]);
+      children.set(w, []);
+      children.get(prev)!.push(w);
+      chain.push(w);
+      prev = w;
+    }
+    // The waypoint chain stands in for the direct edge in the ordering graph.
+    children.set(
+      e.from,
+      children.get(e.from)!.filter((c) => c !== e.to),
+    );
+    parents.set(e.to, [...parents.get(e.to)!.filter((p) => p !== e.from), prev]);
+    children.get(prev)!.push(e.to);
+    waypointsOf.set(key, chain);
+  }
+
+  // ---- 3. Barycentre ordering ------------------------------------------------
   const position = new Map<string, number>();
   const index = () => layers.forEach((l) => l.forEach((id, i) => position.set(id, i)));
   index();
   const bary = (id: string, neighbours: string[]) => (neighbours.length ? neighbours.reduce((s, n) => s + (position.get(n) ?? 0), 0) / neighbours.length : (position.get(id) ?? 0));
-  for (let sweep = 0; sweep < 4; sweep++) {
+  for (let sweep = 0; sweep < 6; sweep++) {
     // Forward sweep uses parents, backward sweep uses children.
     const forward = sweep % 2 === 0;
     const order = forward
@@ -113,27 +167,42 @@ export function layoutGraph(nodes: LayoutNode[], edges: LayoutEdge[], opts: Layo
     }
   }
 
-  // ---- 3. Placement ------------------------------------------------------------
+  // ---- 4. Placement ------------------------------------------------------------
   const { nodeWidth, nodeHeight, layerGap, siblingGap, padding, orientation } = opts;
   const horizontal = orientation === 'horizontal';
   const mainStep = (horizontal ? nodeWidth : nodeHeight) + layerGap;
-  const crossStep = (horizontal ? nodeHeight : nodeWidth) + siblingGap;
-  const widest = Math.max(...layers.map((l) => l.length));
+  const nodeCross = horizontal ? nodeHeight : nodeWidth; // a node box across the main axis
+  const slot = (id: string) => (isWaypoint.has(id) ? WAYPOINT_SLOT : nodeCross);
+  // Length of a layer across the main axis: its slots plus the gaps between them.
+  const span = (l: string[]) => l.reduce((sum, id) => sum + slot(id), 0) + Math.max(0, l.length - 1) * siblingGap;
+  const widest = Math.max(...layers.map(span));
   const mainSize = padding * 2 + (layerCount - 1) * mainStep + (horizontal ? nodeWidth : nodeHeight);
-  const crossSize = padding * 2 + (widest - 1) * crossStep + (horizontal ? nodeHeight : nodeWidth);
+  const crossSize = padding * 2 + widest;
 
   const out = new Map<string, Positioned>();
+  const waypointAt = new Map<string, { x: number; y: number }>();
   layers.forEach((l, li) => {
-    const offset = ((widest - l.length) * crossStep) / 2; // centre short layers
-    l.forEach((id, k) => {
-      const main = padding + li * mainStep + (horizontal ? nodeWidth : nodeHeight) / 2;
-      const cross = padding + offset + k * crossStep + (horizontal ? nodeHeight : nodeWidth) / 2;
-      out.set(id, { id, layer: li, x: horizontal ? main : cross, y: horizontal ? cross : main });
-    });
+    const main = padding + li * mainStep + (horizontal ? nodeWidth : nodeHeight) / 2;
+    let cursor = padding + (widest - span(l)) / 2; // centre short layers
+    for (const id of l) {
+      const cross = cursor + slot(id) / 2;
+      cursor += slot(id) + siblingGap;
+      const point = { x: horizontal ? main : cross, y: horizontal ? cross : main };
+      if (isWaypoint.has(id)) waypointAt.set(id, point);
+      else out.set(id, { id, layer: li, ...point });
+    }
   });
+
+  const routes = new Map<string, { x: number; y: number }[]>();
+  for (const [key, chain] of waypointsOf)
+    routes.set(
+      key,
+      chain.map((w) => waypointAt.get(w)!),
+    );
 
   return {
     nodes: out,
+    routes,
     width: horizontal ? mainSize : crossSize,
     height: horizontal ? crossSize : mainSize,
     orientation,

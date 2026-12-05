@@ -156,6 +156,8 @@ export const readableNumber = (x: number, digits: number) => String(round(x, dig
 const DECOY_MIN_CORRELATION = 0.2;
 /** Contributions below this (0.2 points) are noise and are not listed as root causes (same rule as the Why panel). */
 const MIN_CONTRIBUTION = 0.002;
+/** A second root cause must explain at least this fraction of what the top cause explains. */
+const ROOT_MIN_SHARE = 0.1;
 
 /** "5 Dec 2026, 14:03" in the local time zone, without depending on the viewer's locale. */
 export function formatDateLabel(d: Date): string {
@@ -190,8 +192,12 @@ export function buildReportModel(result: AnalysisResult, meta: ReportMeta): Repo
   const experimentOn = (id: string) => [...experiments].reverse().find((e) => e.targetId === id);
 
   // Root causes: causal drifters that explain a real share of the rise, largest first.
+  // "Real share" = at least ROOT_MIN_SHARE of the largest cause's contribution, so the
+  // report names what the dashboard names. (Found 5 Dec by the QA pass: a cause worth
+  // 0.2 points of a 13-point rise was listed as a second root cause in the PDF.)
+  const topContribution = Math.max(0, ...a.contributions.filter((c) => c.causal).map((c) => c.contribution));
   const rootCauses: RootCause[] = a.contributions
-    .filter((c) => c.causal && c.contribution > MIN_CONTRIBUTION)
+    .filter((c) => c.causal && c.contribution > MIN_CONTRIBUTION && c.contribution >= ROOT_MIN_SHARE * topContribution)
     .map((c) => ({
       id: c.variableId,
       label: label(c.variableId),

@@ -236,6 +236,19 @@ export function TwinApp() {
   const [runId, setRunId] = useState(0);
   /** The results container whose children enter on every completed run. */
   const resultsRef = useRef<HTMLDivElement>(null);
+  /** The sticky top bar: its live height keeps section jumps clear of it (see globals.css). */
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty('--ct-header-h', `${Math.ceil(header.getBoundingClientRect().height)}px`));
+    ro.observe(header);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--ct-header-h');
+    };
+  }, []);
   /** A question carried over from the landing page (?ask=…), shown ready to send, never auto-sent. */
   const [askDraft, setAskDraft] = useState<string | null>(null);
   /** The guided tour: open from the toolbar, or automatically with ?tour=1. */
@@ -313,17 +326,21 @@ export function TwinApp() {
     // so a shared link can never pre-fill text we did not write (security review, 5 Dec).
     const ask = starterFromParam(params.get('ask'));
     const wantsTour = params.get('tour') === '1';
+    // "Use your own CSV" on the landing page: open the upload dialog straight away.
+    const wantsUpload = params.get('upload') === '1';
     // Strip `ask` even when it was refused, so a rejected value never lingers in the address bar.
-    if (params.has('ask') || wantsTour) {
+    if (params.has('ask') || wantsTour || wantsUpload) {
       const clean = new URL(window.location.href);
       clean.searchParams.delete('ask');
       clean.searchParams.delete('tour');
+      clean.searchParams.delete('upload');
       window.history.replaceState(null, '', clean);
     }
     // Reading the URL is a one-time sync with the browser on mount, not a cascading update.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (ask) setAskDraft(ask);
     if (wantsTour) setTourRequested(true);
+    if (wantsUpload) setUploadOpen(true);
     const sid = SCENARIOS.some((s) => s.id === params.get('scenario')) ? params.get('scenario')! : 'cnc-line-4';
     const seedParam = Number(params.get('seed'));
     const seed = Number.isInteger(seedParam) && seedParam >= 1 && seedParam <= 1_000_000 ? seedParam : DEFAULT_SEED[sid];
@@ -466,7 +483,7 @@ export function TwinApp() {
   return (
     <div className="dash min-h-dvh bg-paper">
       {/* ── Top app bar ─────────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-20 border-b border-line bg-card">
+      <header ref={headerRef} className="sticky top-0 z-20 border-b border-line bg-card">
         <div className="mx-auto flex min-h-14 max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 md:px-6">
           {/* Menu button: hides/shows the section panel on wide screens, opens the
               section drawer on narrow ones. Disabled until there are sections to show. */}
@@ -484,7 +501,7 @@ export function TwinApp() {
           </button>
           {/* A flex link, so the mark and the wordmark sit on the same centre line as the
               menu button (an inline wrapper put them on the text baseline, a few px off). */}
-          <Link href="/" aria-label="CausalTwin" className="flex shrink-0 items-center rounded-[8px] transition-opacity duration-200 hover:opacity-80">
+          <Link href="/" aria-label="CausalTwin" className="-mx-1.5 -my-1 flex shrink-0 items-center rounded-[8px] px-1.5 py-1 transition-opacity duration-200 hover:opacity-80">
             {/* Phones get the mark alone, so the logo and the actions share one row. */}
             <Mark size={28} className="block sm:hidden" />
             {/* Wide screens: the wordmark folds away with the section rail, and back. */}
@@ -672,11 +689,11 @@ export function TwinApp() {
               </Card>
 
               {/* The shared conversation (also in the floating chat); reset per analysis by the hook. */}
-              <Card id="ask" className="scroll-mt-24 p-5" data-tour="ask">
+              <Card id="ask" className="p-5" data-tour="ask">
                 <CopilotPanel session={copilot} />
               </Card>
 
-              <Card as="div" id="limits" className="scroll-mt-24">
+              <Card as="div" id="limits" className="ct-anchor">
                 <details className="group text-[14px] text-ink-2">
                   <summary className="flex cursor-pointer select-none list-none items-center gap-3 rounded-[12px] px-5 py-4 [&::-webkit-details-marker]:hidden">
                     {/* Caution tile: limits are "read with care", not errors. */}

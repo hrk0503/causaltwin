@@ -65,6 +65,12 @@ describe('report model', () => {
     expect(model.rootCauses[0].id).toBe(root.variableId);
   });
 
+  it('lists only the root causes the dashboard names, not a 0.2-point side effect', () => {
+    // Seed 11: coolant flow explains nearly all of the rise; spindle speed a sliver.
+    expect(model.rootCauses.map((r) => r.label)).toEqual(['Coolant flow']);
+    expect(reportMarkdown(model)).not.toMatch(/Spindle speed[^\n]*pts/);
+  });
+
   it('only calls a variable a decoy when an experiment refuted it', () => {
     for (const v of model.variables.filter((x) => x.role === 'decoy')) {
       expect(v.verdict).toBe('no-effect');

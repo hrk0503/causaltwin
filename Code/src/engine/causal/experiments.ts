@@ -306,8 +306,8 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
       const pts = (Math.abs(outcomeEffect.difference) * 100).toFixed(1);
       findings.unshift(
         causes
-          ? `Changing ${vars[target].label} from ${fmt(low)} to ${fmt(high)} ${vars[target].unit} moved failure risk by ${pts} points: a real cause.`
-          : `Changing ${vars[target].label} from ${fmt(low)} to ${fmt(high)} ${vars[target].unit} left failure risk unchanged (${pts} points, p = ${outcomeEffect.pValue.toFixed(2)}): correlated, not causal.`,
+          ? `Changing ${vars[target].label} from ${fmt(low)} to ${withUnit(high, vars[target].unit)} moved failure risk by ${pts} points: a real cause.`
+          : `Changing ${vars[target].label} from ${fmt(low)} to ${withUnit(high, vars[target].unit)} left failure risk unchanged (${pts} points, p = ${outcomeEffect.pValue.toFixed(2)}): correlated, not causal.`,
       );
     }
 
@@ -343,8 +343,17 @@ export function runExperimentAgent(scenario: Scenario, dataset: Dataset, graph: 
   return { experiments, verdicts, verifiedEdges: [...verified], stopReason };
 }
 
-/** Compact number formatting for log sentences. */
+/**
+ * Compact number formatting for log sentences, matching the dashboard's
+ * `formatValue` (lib/format.ts): thousands separators ("7,587"), true minus signs.
+ */
 function fmt(x: number): string {
   const a = Math.abs(x);
-  return a >= 1000 ? x.toFixed(0) : a >= 10 ? x.toFixed(1) : x.toFixed(2);
+  const s = a >= 1000 ? Math.round(x).toLocaleString('en-US') : a >= 10 ? x.toFixed(1) : x.toFixed(2);
+  return s.replace('-', '−');
+}
+
+/** A value with its unit, as the dashboard writes it: "9,021 rpm" (thin space), "52.7%" (no space before %). */
+function withUnit(x: number, unit: string): string {
+  return !unit ? fmt(x) : unit === '%' ? `${fmt(x)}%` : `${fmt(x)} ${unit}`;
 }

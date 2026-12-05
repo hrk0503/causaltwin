@@ -96,7 +96,7 @@ Browser tab
 - **Links cannot plant questions:** `/twin?ask=…` pre-fills the chat only with one of our own starter questions (exact match), and nothing is ever sent automatically.
 - **Checks:**
   - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations in 46 scans (every page, tab, dialog, chat, tour step and the History window, at desktop and phone widths).
-  - Separate agents did three independent security reviews (the copilot route, the redesigned interface, the copilot again before launch). Their findings were fixed, and each fix is covered by a test (111 tests in all).
+  - Separate agents did three independent security reviews (the copilot route, the redesigned interface, the copilot again before launch). Their findings were fixed, and each fix is covered by a test (122 tests in all).
 
 No system is "unhackable". These are layered controls, each tested (see `Code/src/lib/copilot/__tests__/`).
 

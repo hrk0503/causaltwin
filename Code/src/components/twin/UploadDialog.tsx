@@ -190,7 +190,8 @@ export function UploadDialog({
             <p className="text-[14px] text-ink-2">
               Found <span className="num">{formatCount(parsed.rows)}</span> complete rows and <span className="num">{parsed.columns.length}</span> numeric columns
               {parsed.droppedRows > 0 && <> ({formatCount(parsed.droppedRows)} rows with gaps were left out)</>}.
-              {parsed.skipped.length > 0 && <> Skipped: {parsed.skipped.map((s) => `${s.label} (${s.reason})`).join(', ')}.</>}
+              {parsed.textAsGaps.length > 0 && <> Text cells were treated as gaps in {parsed.textAsGaps.map((t) => `${t.label}: ${formatCount(t.cells)}`).join('; ')}.</>}
+              {parsed.skipped.length > 0 && <> Skipped: {parsed.skipped.map((s) => `${s.label}: ${s.reason}`).join('; ')}.</>}
             </p>
 
             <div>

@@ -163,3 +163,37 @@ Checks after the change: tsc, eslint and prettier clean; vitest 94/94; productio
 | The axe script's "open chat" selector would have hit the new menu button (it also has `aria-controls`) | Selector excludes `aria-controls^=section`; two History states added | Script logs "history open: true" before the scan |
 
 Checks after the change: tsc, eslint and prettier clean; vitest 111/111; `npm audit --omit=dev` 0 vulnerabilities; production build passes; security headers present; cross-origin POST to `/api/copilot` → 403; axe-core 0 violations in 46 scans (15 dashboard states + 8 landing/chat/tour/history states, × 1280/375 px).
+
+
+---
+
+## 5 Dec 2026 (13:00–13:30): the independent QA tester's findings, fixed and proven
+
+**In plain words (for the report):**
+
+> A second, independent tester agent used the production build the way a person would: real mouse clicks, scroll wheel, keyboard, touch, four screen sizes, uploads and every report format. It found three serious problems and several small ones, and we fixed all of them the same day.
+>
+> The most important was in the causal graph itself. A link that skipped a row of the drawing was drawn as one straight curve, so it passed under the boxes in between. "Coolant flow → bearing temperature" ran under three other boxes and looked like "coolant flow → spindle speed". In a tool whose whole point is to show what causes what, that is a real error, not a cosmetic one. Long links now get an invisible stop in every row they cross, placed in a gap between boxes, so every line runs between boxes and never under one. A new automated test checks this on 20 real graphs in both drawing directions.
+>
+> The side panel never lit "Ask the twin" while scrolling: near the end of the page the short last cards can never reach the reading line, so the highlight jumped straight to "Limits". The reading line now slides down to the bottom of the screen over the last stretch of the page, so every card gets its turn. The guided tour now also tells the panel which card it is showing. On tablets, jumping to a card hid its top under the toolbar, because the toolbar wraps onto two rows there; the page now measures the toolbar's real height.
+>
+> Smaller fixes: the landing page's "use your own CSV" buttons now open the upload window. The PDF report no longer lists a cause worth 0.2 points as a second root cause, so it names what the dashboard names. A number column with a few text cells like "error" is no longer thrown away, which could have hidden the real root cause; those cells are treated as gaps and the user is told how many. Units are split off uploaded column names ("fan speed" with unit "%"). Numbers read the same everywhere ("7,587 rpm", "52.7%"). A risk is never shown as a falsely certain "0.0%". The chat's greeting bubble only appears where it covers nothing readable. The footer and the logo's focus ring were tidied.
+
+**Technical detail for the report appendix:**
+
+| Finding (QA rank) | Fix | Proof |
+|---|---|---|
+| 1. Edges spanning several layers drawn under intermediate nodes | Sugiyama waypoints: one virtual node per skipped layer (12-unit slot), ordered with the barycentre sweep (6 sweeps); `edgeGeom` routes through them (S-curve between layers, straight through each layer's gap) | `layout.test.ts`: 10 seeds × 2 systems × 2 graphs × 2 orientations, every waypoint clears every box by > 8 units; browser path sampling: 0 node crossings on CNC, CNC truth view, Checkout and the landing graph |
+| 2. Scroll-spy skipped "Ask the twin"; tour lit the previous card | Reading line slides from 30 % to the bottom over the last `innerHeight − line` px of scroll; tour dispatches `ct:section-focus` to pin | Stepped scroll at 1440×900 and 1920×1080: Overview → Causal graph → Timeline → Ask the twin → Limits |
+| 3. 768 px: card tops under the two-row toolbar | `--ct-header-h` from a `ResizeObserver` on the header; `scroll-margin-top: calc(var(--ct-header-h) + 16px)` on all anchors | Drawer picks at 768×1024: every card top at 127 px under a 111 px bar |
+| 4. Landing "own CSV" buttons opened a plain `/twin` | `/twin?upload=1` opens the upload dialog (one-shot, removed from the URL) | Browser click: dialog open, URL clean |
+| 5. Report listed Spindle speed (0.2 pts) as a root cause | Second root causes need ≥ 10 % of the top cause's contribution | Test fails without the fix, passes with it |
+| 6. One text cell dropped a whole numeric column; nested-bracket message | Column kept when ≥ 50 % of filled cells are numbers; text cells become gaps and are counted for the user; reasons without brackets | 3 unit tests |
+| 7. Greeting bubble covered the hero's tour link / footer | Shown only when nothing readable is under its box (sampled grid), retried up to 6 times, hidden on scroll | Landing hero: held back; workspace: shown |
+| 8. Units in sentences, cut labels | `splitUnit` ("Fan speed (%)" → "Fan speed", "%"); labels cut at a word boundary, with a hover title | Unit tests |
+| 9. "7587" vs "7,587"; "52.7 %" | One number style in engine sentences and `formatValue` | Browser: "from 7,587 to 9,021 rpm" |
+| 10. "0.0% (90% range 0.0%–0.0%)", logo focus ring, ragged footer | `formatRisk` shows "<0.1%"; logo links padded; footer = app link + even 2 × 2 grid | Unit test; screenshots |
+
+Not changed: the console's CSS preload warning comes from Next.js's own chunk preloading, not our code.
+
+Checks after the fixes: tsc, eslint and Prettier clean; vitest 122/122; production build passes; axe-core 0 violations in 46 scans.

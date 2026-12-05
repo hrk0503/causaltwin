@@ -54,7 +54,7 @@
 import { useId, useMemo, type CSSProperties } from 'react';
 import type { VariableSummary } from '@/engine/analyze';
 import type { DiscoveredEdge, Edge } from '@/engine/core/types';
-import { layoutGraph } from './layout';
+import { layoutGraph, routeKey } from './layout';
 import { usePrefersReducedMotion, useWidth } from '@/lib/hooks';
 // Interaction styles (focus ring, hover lift, delayed fades). They live in the
 // workspace's helper folder; see the file header there.
@@ -207,6 +207,11 @@ export function CausalGraph({ variables, edges, outcomeId, truth, showTruth = fa
    * base sits square across the stroke; a short straight neck joins the curve to
    * the base. The midpoint of the curved part is B(0.5) =
    * (P0 + 3·P1 + 3·P2 + P3) / 8, where the "verified" dot is drawn.
+   *
+   * An edge that skips layers passes through its waypoints (see layout.ts): a
+   * straight run through the gap in each layer it crosses, joined by the same
+   * S-curves, so it never passes under another node. Its dot sits on the middle
+   * curve.
    */
   const edgeGeom = (from: string, to: string, strokeWidth: number): EdgeGeom | null => {
     const a = layout.nodes.get(from);
@@ -234,20 +239,37 @@ export function CausalGraph({ variables, edges, outcomeId, truth, showTruth = fa
     // meet at the middle and the curve is a clean S. (A fixed minimum used to push
     // the control points PAST each other on short hops, kinking the curve sideways
     // right before the head, so the line seemed to miss its arrow.)
-    const reach = (neckEnd - start) / 2;
     // Back to (x, y): a (main, cross) pair becomes [x, y] for either orientation.
     const pt = (main: number, cross: number): [number, number] => (horizontal ? [main, cross] : [cross, main]);
-    const p0 = pt(start, aCross);
-    const p1 = pt(start + reach, aCross);
-    const p2 = pt(neckEnd - reach, bCross);
-    const p3 = pt(neckEnd, bCross);
-    const pBase = pt(base, bCross); // end of the straight neck = the head's base
+    // Stops the line must pass: out of the source, through each waypoint's gap
+    // (entering and leaving it along the main axis), and into the neck.
+    const via = (layout.routes.get(routeKey(from, to)) ?? []).map((w) => ({ main: horizontal ? w.x : w.y, cross: horizontal ? w.y : w.x }));
+    let d = `M ${pt(start, aCross).join(' ')}`;
+    const curves: [number, number][][] = [];
+    let cur = { main: start, cross: aCross };
+    // One S-curve from `cur` to (main, cross), with both control points at half reach.
+    const curveTo = (main: number, cross: number) => {
+      const reach = (main - cur.main) / 2;
+      const c = [pt(cur.main, cur.cross), pt(cur.main + reach, cur.cross), pt(main - reach, cross), pt(main, cross)];
+      curves.push(c);
+      d += ` C ${c[1].join(' ')}, ${c[2].join(' ')}, ${c[3].join(' ')}`;
+      cur = { main, cross };
+    };
+    for (const w of via) {
+      curveTo(w.main - dir * half, w.cross);
+      d += ` L ${pt(w.main + dir * half, w.cross).join(' ')}`; // straight through the gap
+      cur = { main: w.main + dir * half, cross: w.cross };
+    }
+    curveTo(neckEnd, bCross);
+    d += ` L ${pt(base, bCross).join(' ')}`; // the straight neck, ending at the head's base
+    // The badge sits at the middle of the middle curve.
+    const [p0, p1, p2, p3] = curves[Math.floor(curves.length / 2)];
     // Arrowhead: tip on the axis, base corners ±halfWidth across it.
     const t = pt(tip, bCross);
     const c1 = pt(base, bCross - halfWidth);
     const c2 = pt(base, bCross + halfWidth);
     return {
-      d: `M ${p0[0]} ${p0[1]} C ${p1[0]} ${p1[1]}, ${p2[0]} ${p2[1]}, ${p3[0]} ${p3[1]} L ${pBase[0]} ${pBase[1]}`,
+      d,
       mid: {
         x: (p0[0] + 3 * p1[0] + 3 * p2[0] + p3[0]) / 8,
         y: (p0[1] + 3 * p1[1] + 3 * p2[1] + p3[1]) / 8,
@@ -436,8 +458,12 @@ export function CausalGraph({ variables, edges, outcomeId, truth, showTruth = fa
             // Leave room for the coloured strip on the left of causes and decoys.
             const textX = onPath || decoy ? 17 : 13;
             // Long names are shortened to fit the box (the corner badge sits above the text line).
+            // Cut at a word boundary when one is near ("Ambient wet-bulb…", not
+            // "Ambient wet-bulb tem…"); the full name shows on hover (<title>).
             const truncated = v.label.length > 21;
-            const name = truncated ? `${v.label.slice(0, 20)}…` : v.label;
+            const cut = v.label.slice(0, 20);
+            const space = cut.lastIndexOf(' ');
+            const name = truncated ? `${(space >= 12 ? cut.slice(0, space) : cut).trimEnd()}…` : v.label;
             return (
               // Position lives on an outer <g> attribute; the entrance animation runs on
               // the middle <g>, and the hover lift on the inner one. (A CSS transform on
@@ -524,6 +550,7 @@ export function CausalGraph({ variables, edges, outcomeId, truth, showTruth = fa
                         tested" — the same words as the aria-label (WCAG 2.5.3, label in
                         name). A shortened name would no longer match, so in that rare case
                         the text is hidden from assistive tech and the aria-label speaks. */}
+                    {truncated && <title>{v.label}</title>}
                     <text aria-hidden={truncated || undefined}>
                       <tspan x={textX} y={20} fontSize={12.5} fontWeight={650} fill="var(--ink)">
                         {name}

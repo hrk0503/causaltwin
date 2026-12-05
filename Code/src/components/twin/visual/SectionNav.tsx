@@ -20,13 +20,18 @@
  * The rules now, read on every scroll frame:
  *   1. The current section is the LAST one whose top has passed a reading line
  *      (30 % down the screen, never above the sticky bar): the one being read.
- *   2. At the very bottom of the page, where short last sections can never reach
- *      that line, the last section on screen wins.
+ *   2. Near the end of the page the short last sections can never scroll up to
+ *      that line, so over the last stretch of scrolling the line slides down to
+ *      the bottom of the screen. Each late section then gets its turn, in
+ *      proportion to its height. (The first version simply let the last section
+ *      on screen win at the very bottom: "Ask the twin" was then never lit, the
+ *      highlight jumped from Timeline straight to Limits; found 5 Dec by the QA pass.)
  *   3. A click on an entry pins it until the reader scrolls by themselves (wheel,
  *      touch or keys), so the entry they chose is the one that lights up, even
  *      when two sections share a row (the graph and the details sit side by side)
  *      or the page cannot scroll far enough to bring the section to the line.
- *      A `#section` in the address bar on load counts as such a click.
+ *      A `#section` in the address bar on load counts as such a click, and so
+ *      does the guided tour moving to a section (the `SECTION_FOCUS_EVENT`).
  *
  * It only toggles a class and `aria-current`, nothing moves, so reduced motion
  * needs nothing extra.
@@ -65,6 +70,13 @@ function flashTarget(id: string) {
   window.setTimeout(() => el.removeAttribute('data-flash'), 1600);
 }
 
+/**
+ * Window event that pins a section as if its entry had been clicked, without the
+ * flash ring. The guided tour sends it (detail: the section id) when it moves to
+ * a step, so the panel names the part of the page the tour is showing.
+ */
+export const SECTION_FOCUS_EVENT = 'ct:section-focus';
+
 /** Events that mean "the reader is scrolling by themselves" (they release a pin). */
 const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
 
@@ -96,8 +108,12 @@ function useActiveSection(ids: string[]) {
         setActive(pinned.current);
         return;
       }
-      const line = Math.max(TOP_BAR + 24, window.innerHeight * 0.3);
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const base = Math.max(TOP_BAR + 24, window.innerHeight * 0.3);
+      // Rule 2: over the last `slide` px of scrolling the line moves from `base`
+      // down to the bottom edge of the screen, reaching it exactly at the end.
+      const slide = window.innerHeight - base;
+      const left = Math.max(0, document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
+      const line = left >= slide ? base : base + (slide - left);
       let current = list[0] ?? '';
       let currentTop = Number.NEGATIVE_INFINITY;
       for (const id of list) {
@@ -107,8 +123,7 @@ function useActiveSection(ids: string[]) {
         // Sections side by side in one row (graph + details) share a top: the first
         // of the row (the one on the left) stays current until a lower row arrives.
         if (Math.abs(top - currentTop) < 8) continue;
-        // Rule 2: at the bottom, any section whose top is on screen can be current.
-        if (top <= line || (atBottom && top < window.innerHeight)) {
+        if (top <= line) {
           current = id;
           currentTop = top;
         }
@@ -145,6 +160,16 @@ function useActiveSection(ids: string[]) {
       for (const ms of [0, 250, 700, 1400]) jumps.push(window.setTimeout(jump, ms));
     }
 
+    // Rule 3 for the guided tour: it says which section it is showing.
+    const onFocus = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (!list.includes(id)) return;
+      pinned.current = id;
+      pinnedAt.current = performance.now();
+      setActive(id);
+    };
+
+    window.addEventListener(SECTION_FOCUS_EVENT, onFocus);
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
     for (const type of USER_SCROLL_EVENTS) window.addEventListener(type, release, { passive: true });
@@ -152,6 +177,7 @@ function useActiveSection(ids: string[]) {
     return () => {
       cancelAnimationFrame(frame);
       for (const t of jumps) window.clearTimeout(t);
+      window.removeEventListener(SECTION_FOCUS_EVENT, onFocus);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
       for (const type of USER_SCROLL_EVENTS) window.removeEventListener(type, release);

@@ -114,7 +114,7 @@ export function Hero({ hero }: { hero: AnalysisResult }) {
           </p>
           <div data-reveal data-reveal-delay="0.3" className="mt-9 flex flex-wrap items-center gap-3">
             <CtaLink href="/twin">Diagnose a failing machine</CtaLink>
-            <CtaLink href="/twin" variant="secondary" arrow={false} icon={<FileCsv size={19} weight="duotone" aria-hidden className="text-signal" />}>
+            <CtaLink href="/twin?upload=1" variant="secondary" arrow={false} icon={<FileCsv size={19} weight="duotone" aria-hidden className="text-signal" />}>
               Use your own CSV
             </CtaLink>
             {/* For judges and first-time visitors: opens the workspace and starts the guided tour. */}

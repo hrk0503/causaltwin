@@ -55,7 +55,7 @@ export function SiteHeader() {
         }`}
       >
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-5 md:h-[72px] md:px-8">
-          <Link href="/" aria-label="CausalTwin home" className="rounded-lg">
+          <Link href="/" aria-label="CausalTwin home" className="-mx-1.5 -my-1 rounded-lg px-1.5 py-1">
             <Logo />
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1">

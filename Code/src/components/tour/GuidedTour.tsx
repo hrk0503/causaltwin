@@ -33,6 +33,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, X } from '@phosphor-icons/react';
 import { Button, cx } from '@/components/ui/primitives';
+import { SECTION_FOCUS_EVENT } from '@/components/twin/visual/SectionNav';
 
 /** One stop on the tour. */
 export interface TourStep {
@@ -97,6 +98,9 @@ export function GuidedTour({ steps, open, onClose }: { steps: TourStep[]; open: 
     const raf = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
       el?.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight > window.innerHeight * 0.6 ? 'start' : 'center' });
+      // Tell the section panel which part of the page this step shows (a centred
+      // card may sit below its reading line, which used to light the card above).
+      if (el?.id) window.dispatchEvent(new CustomEvent(SECTION_FOCUS_EVENT, { detail: el.id }));
     });
     const settle = setTimeout(measure, SCROLL_SETTLE_MS);
     // Panels may still be running their entrance animation (or loading content) when

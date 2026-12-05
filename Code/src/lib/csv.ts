@@ -10,13 +10,20 @@
  * - Hard limits (size, rows, columns) are enforced before any heavy work, so a
  *   hostile or accidental huge file cannot freeze the tab.
  * - Header text is only ever rendered as React text (escaped), never as HTML.
- * - Values are parsed with Number(); anything that is not a finite number makes
- *   the column non-numeric and it is skipped, with a visible reason.
+ * - Values are parsed with Number(). A column counts as numeric when at least
+ *   MIN_NUMERIC_SHARE of its filled cells are numbers: the odd text cell in it
+ *   ("error", "N/A") becomes a gap, and the user is told how many. A column that
+ *   is mostly text or dates is skipped, with a visible reason. (Until 5 Dec one
+ *   text cell dropped the whole column, which could hide the real root cause;
+ *   found by the QA pass.)
  */
 
 import type { Dataset, VariableKind, VariableSpec } from '@/engine/core/types';
 
 export const CSV_LIMITS = { maxBytes: 5 * 1024 * 1024, maxRows: 50_000, minRows: 200, maxColumns: 40 } as const;
+
+/** A column is numeric when at least this share of its filled cells are numbers. */
+export const MIN_NUMERIC_SHARE = 0.5;
 
 /** One numeric column found in the file. */
 export interface CsvColumn {
@@ -38,6 +45,8 @@ export interface ParsedCsv {
   skipped: { label: string; reason: string }[];
   /** Rows dropped because a numeric column had a missing value. */
   droppedRows: number;
+  /** Numeric columns that had some text cells, which were treated as gaps. */
+  textAsGaps: { label: string; cells: number }[];
 }
 
 /** Splits one CSV line, honouring double-quoted fields and "" escapes. */
@@ -112,12 +121,17 @@ export function parseCsv(text: string): ParsedCsv {
   }
 
   // Keep columns that are numeric and not constant.
+  // (Reasons are shown after the column name, so they carry no brackets of their own.)
   const skipped: ParsedCsv['skipped'] = [];
+  const textAsGaps: ParsedCsv['textAsGaps'] = [];
   const keep: number[] = [];
   headers.forEach((h, c) => {
     if (nonEmpty[c] === 0) skipped.push({ label: h, reason: 'empty' });
-    else if (nonNumeric[c] > 0) skipped.push({ label: h, reason: 'not numeric (text or dates)' });
-    else keep.push(c);
+    else if (nonEmpty[c] - nonNumeric[c] < MIN_NUMERIC_SHARE * nonEmpty[c]) skipped.push({ label: h, reason: 'mostly text or dates, not numbers' });
+    else {
+      keep.push(c);
+      if (nonNumeric[c] > 0) textAsGaps.push({ label: h, cells: nonNumeric[c] });
+    }
   });
   if (keep.length < 2) throw new Error('Need at least two numeric columns (signals plus a 0/1 failure column).');
 
@@ -141,13 +155,13 @@ export function parseCsv(text: string): ParsedCsv {
       if (v > max) max = v;
     }
     if (max - min < 1e-12) {
-      skipped.push({ label: headers[c], reason: 'constant (never changes)' });
+      skipped.push({ label: headers[c], reason: 'constant, never changes' });
       continue;
     }
     columns.push({ id: toId(headers[c], taken), label: headers[c], values, binary: values.every((v) => v === 0 || v === 1), min, max });
   }
   if (columns.length > CSV_LIMITS.maxColumns) throw new Error(`Use at most ${CSV_LIMITS.maxColumns} numeric columns.`);
-  return { columns, rows: rowsOk.length, skipped, droppedRows: lines.length - 1 - rowsOk.length };
+  return { columns, rows: rowsOk.length, skipped, droppedRows: lines.length - 1 - rowsOk.length, textAsGaps };
 }
 
 /** User choices made in the upload dialog. */
@@ -163,14 +177,26 @@ export interface CsvRoles {
  * Assembles the engine dataset. Each variable's allowed range is its observed range
  * widened by 10%: fixes are never extrapolated far beyond what the data has seen.
  */
+/**
+ * Splits a unit off the end of a column header: "Fan speed (%)" → label "Fan speed",
+ * unit "%"; "Load [kW]" → "Load", "kW". Without this the unit ended up inside
+ * sentences ("fan speed (%) is falling") and made labels too long for the graph's
+ * node boxes (found 5 Dec by the QA pass).
+ */
+export function splitUnit(header: string): { label: string; unit: string } {
+  const m = /^(.*\S)\s*[([]\s*([^()[\]]{1,12}?)\s*[)\]]$/.exec(header.trim());
+  return m ? { label: m[1], unit: m[2] } : { label: header, unit: '' };
+}
+
 export function toDataset(parsed: ParsedCsv, roles: CsvRoles): Dataset {
   const variables: VariableSpec[] = parsed.columns.map((col) => {
     const kind: VariableKind = col.id === roles.outcomeId ? 'outcome' : roles.exogenous.has(col.id) ? 'environment' : roles.actionable.has(col.id) ? 'control' : 'sensor';
     const pad = (col.max - col.min) * 0.1;
+    const { label, unit } = splitUnit(col.label);
     return {
       id: col.id,
-      label: col.label,
-      unit: '',
+      label,
+      unit,
       kind,
       description: kind === 'outcome' ? 'Failure flag from your file (1 = failed).' : `Column "${col.label}" from your file.`,
       actionable: kind === 'control',
