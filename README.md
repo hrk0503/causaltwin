@@ -27,6 +27,10 @@ Built for the SpectoV hackathon challenge **SNH-AI-01, "CausalTwin: AI That Disc
   - **Checkout API:** a latency SLO is breached. Log volume and GC pauses look guilty, but a deploy that cut the cache TTL is the real cause.
 - **Your own data:** upload a CSV with numeric columns and a 0/1 failure column. It is analysed in your browser tab and never uploaded.
 - **Reproducible:** `?scenario=<id>&seed=<n>` reproduces any run exactly.
+- **History and activity log:** every run is saved as a summary in your browser (never the data).
+  - Reopen any simulated run.
+  - Compare two runs side by side.
+  - Export the run list and the activity log as CSV, and any diagnosis as a PDF, CSV or JSON report.
 
 ## How accurate is it?
 
@@ -80,19 +84,29 @@ Browser tab
 - **The demo key is protected in layers:**
   - same-origin only;
   - a byte-counted body cap and a strict schema on every message;
-  - **every reply the server sends is signed (HMAC)**, so a client cannot invent or edit the conversation history;
-  - per-visitor and daily limits (IPs kept only as hashes; IPv6 counted per /64);
+  - **every reply the server sends is signed (HMAC)** over the reply and everything said before it, so a client cannot invent, edit or replay the conversation history, and turns must alternate;
+  - per-visitor and daily limits (IPs kept only as hashes; IPv6 counted per /64), counted only for valid requests;
+  - a daily dollar budget computed from each answer's real token usage (`COPILOT_DEMO_BUDGET_USD`, default $1.50 per server instance);
   - model, prompt, tools and output cap fixed on the server;
   - a spend cap on the Anthropic workspace that owns the key, as the final backstop. If it runs out, the app asks visitors for their own key.
+- **History stays local:** run summaries and the activity log live in `localStorage`, are validated when read back (tampered entries are dropped), and their CSV exports are guarded against spreadsheet formula injection.
 - **Your own key** is kept in `sessionStorage` and sent only to `api.anthropic.com`. It never reaches our server.
 - **Headers:** a static Content-Security-Policy (no plugins, no framing, no foreign scripts, styles or fonts; fetches only to this site and Anthropic), plus HSTS, `nosniff`, COOP/CORP and a Permissions-Policy. The CSP has to allow inline scripts, which Next.js uses for static pages, so XSS protection comes from the next point instead.
 - **Rendering:** nothing from data, uploads or the model is ever rendered as HTML. React escapes it all, and model replies are plain text with no links or images.
 - **Links cannot plant questions:** `/twin?ask=…` pre-fills the chat only with one of our own starter questions (exact match), and nothing is ever sent automatically.
 - **Checks:**
-  - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations in 42 scans (every page, tab, dialog, chat and tour step, at desktop and phone widths).
-  - A separate agent did two independent security reviews (the copilot route, then the redesigned interface). Their findings were fixed, and each fix is covered by a test.
+  - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations in 46 scans (every page, tab, dialog, chat, tour step and the History window, at desktop and phone widths).
+  - Separate agents did three independent security reviews (the copilot route, the redesigned interface, the copilot again before launch). Their findings were fixed, and each fix is covered by a test (111 tests in all).
 
 No system is "unhackable". These are layered controls, each tested (see `Code/src/lib/copilot/__tests__/`).
+
+## Roadmap for teams
+
+History is browser-only on purpose: a company's data never leaves the device. For team use, the next step is:
+
+- workspaces with sign-in (SSO) and roles;
+- shared run history and a server-side, append-only audit log;
+- comments on a diagnosis, and hand-off of a fix to its owner.
 
 ## Run it locally
 
@@ -128,6 +142,7 @@ npm run build
    - `NEXT_PUBLIC_SITE_URL`: the public URL, used for canonical links, the sitemap and social cards;
    - `ANTHROPIC_API_KEY`: the demo key, from a workspace with a spend limit. Leave it out and the app asks visitors for their own key.
    - `COPILOT_HISTORY_SECRET` (optional): a long random string that signs the copilot's conversation history. Without it, a signing key is derived from the API key.
+   - `COPILOT_DEMO_BUDGET_USD` (optional): the daily dollar budget for the free demo, per server instance. Default 1.5.
 3. Deploy.
 
 ## Project records

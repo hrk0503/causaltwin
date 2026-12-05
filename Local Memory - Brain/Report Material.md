@@ -122,3 +122,44 @@ Files: `Code/src/components/tour/GuidedTour.tsx`, `Code/src/lib/copilot/starters
 | A smooth scroll from the drawer stopped one section early (focus returned on close interrupted it) | Close the dialog, then `scrollIntoView` on the next frame and `pushState` the hash | Phone drawer → "Timeline" lands on Timeline, and it is lit when reopened |
 
 Checks after the change: tsc, eslint and prettier clean; vitest 94/94; production build passes; axe-core 0 violations in 42 scans (15 dashboard states + 6 landing/chat/tour states, × 1280/375 px).
+
+
+---
+
+## 5 Dec 2026 (afternoon, part 2): menu rail, "Details" fix, security review, run history
+
+**In plain words (for the report):**
+
+> Harshit tested again and found that clicking "Details" in the side panel lit "Causal graph" instead. The graph and the details sit side by side, so both links scroll to the same place, and the panel is meant to keep the clicked entry lit until the reader scrolls. A laptop trackpad keeps sending small scroll events for about a second after a click, and the panel read those as the reader scrolling, so it gave up the clicked entry. The panel now ignores those events for 1.2 seconds after a click, and the card you jumped to flashes a soft blue ring so you can see which one you asked for. Harshit's point was fair: one tester had missed this, so we added a second, independent tester agent that uses real mouse and trackpad input.
+>
+> The menu button now animates. On a laptop, closing the panel folds it into a narrow rail of icons (each icon shows its name on hover), and the logo folds to its symbol at the same time. Opening it slides the labels and the word "CausalTwin" back in. The page keeps your place while it moves. The "N" badge in the bottom corner was Next.js's development tool, which only shows on the developer's machine. It is now switched off. The browser tab now reads "CausalTwin | Diagnose a failing system".
+>
+> A fresh security review of the AI copilot found four things worth fixing before the public link goes out:
+>
+> 1. **Signed answers could be reused.** Each AI answer carries a signature so the browser cannot fake past answers. But the signature covered only the answer itself, so a signed answer could be pasted into a different conversation. It now also covers everything said before it.
+> 2. **No order check.** A conversation could be padded with several user messages in a row. Turns must now alternate.
+> 3. **No spending ceiling.** Rate limits counted requests, not money. The server now adds up the real cost of each answer from the token counts the API reports. It stops the free demo for the day once a set budget is reached ($1.50 by default, set with `COPILOT_DEMO_BUDGET_USD`).
+> 4. **Junk requests used up real visitors' allowance.** Malformed requests were counted against the limits before they were checked. Now only valid requests count.
+>
+> The review also found that a CSV column named `constructor` or `toString` clashed with built-in JavaScript names. Those names are now treated like any other column.
+>
+> Last, Harshit asked about history and activity logs for company use. We added them without a login or a server database, so nothing about a company's data leaves the browser. Every analysis is saved as a short summary in the browser: root cause, failure rate, the fix, and when it ran. The data itself is never saved. A simulated run can be reopened exactly. Any two runs can be compared side by side, with the changed rows highlighted. An activity log records analyses, uploads, report exports, copied links and reopened runs. Both lists download as CSV, and stored entries are checked when read back, so a tampered entry is dropped. Team workspaces, sign-in and a server-side audit log are the next step on the roadmap, not something we rushed in on the last day.
+
+**Technical detail for the report appendix:**
+
+| Finding | Fix | Proof |
+|---|---|---|
+| Click on "Details" fell back to "Causal graph" on a trackpad (momentum `wheel` events released the pin) | `PIN_GRACE_MS = 1200` after a pin; `[data-flash]` ring on the target card (static under reduced motion) | Browser: Details click + simulated momentum stays lit; ring visible |
+| Menu had no animation; collapsed state hid everything | Grid column animates 208 px ↔ 40 px (`transition-[grid-template-columns]`), labels fold with `.ct-rail-label`, `title` tooltips when folded; logo wordmark folds with the rail; scroll anchor held during the 300 ms transition | Browser at 1440 px: icon centres and logo aligned at y = 33 px; place on page kept |
+| Next.js dev "N" badge on screen | `devIndicators: false` | Gone in dev; never in production builds |
+| Tab title "Diagnose a failing system · CausalTwin" | Title template `CausalTwin \| %s` | Tab reads "CausalTwin \| Diagnose a failing system" |
+| Copilot proof not bound to its conversation (replay) | `signTurn(prefix, content)` HMACs `canonicalJson({ prefix, content })` | Unit test: a signed answer moved into another conversation → 400 |
+| Turns did not have to alternate | `checkConversation` rejects two turns in a row from one role | Unit test: padded conversation → 400 |
+| No daily spend cap | `costOf(usage)` at Opus 5.5 prices; `budgetLeft()` checked before any model call; `recordSpend()` after; daily reset; env `COPILOT_DEMO_BUDGET_USD` (default 1.5) | Unit tests: cut-off returns 503 with no model call; resets next day |
+| Invalid requests consumed rate-limit tokens | Origin → type → size → schema → signature → budget → *then* `takeToken` | Unit test: 30 junk requests, then a valid one still succeeds |
+| CSV header `constructor`/`toString` collided with `Object.prototype` | Reserved-name set seeded from `Object.getOwnPropertyNames(Object.prototype)`; `Object.hasOwn` in FixPanel | Unit test with those column names |
+| (Harshit's request) History and activity log for company use | `lib/history/store.ts`: Zod-validated localStorage (`ct-history-v1`), 50 runs / 300 lines, dedupe by run key, the same analysis within 5 s logged once, CSV with formula-injection guard; `HistoryDialog` with Runs / Activity tabs, Compare, Open, two-step Clear | 8 unit tests; browser: compare, reopen, both CSVs, clear, 375 px bottom sheet |
+| Phone header wrapped to two rows after the History button was added (needed 258 px, had 247 px at 375 px) | "Report" is icon-only below 400 px (label kept for screen readers) | Browser at 375 px: one row |
+| The axe script's "open chat" selector would have hit the new menu button (it also has `aria-controls`) | Selector excludes `aria-controls^=section`; two History states added | Script logs "history open: true" before the scan |
+
+Checks after the change: tsc, eslint and prettier clean; vitest 111/111; `npm audit --omit=dev` 0 vulnerabilities; production build passes; security headers present; cross-origin POST to `/api/copilot` → 403; axe-core 0 violations in 46 scans (15 dashboard states + 8 landing/chat/tour/history states, × 1280/375 px).
