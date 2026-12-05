@@ -16,8 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: SITE.description,
     start_url: '/twin',
     display: 'standalone',
-    background_color: '#f5f2eb',
-    theme_color: '#f5f2eb',
+    background_color: '#f4f5f9',
+    theme_color: '#f4f5f9',
     icons: [
       { src: '/icon.svg', type: 'image/svg+xml', sizes: 'any' },
       { src: '/apple-icon', type: 'image/png', sizes: '180x180' },

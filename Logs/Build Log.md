@@ -92,3 +92,33 @@ A separate agent reviewed the code read-only, with a written threat model: key s
 Checked and fine: no XSS path (no HTML from data, uploads or model output; `?scenario` allow-listed, `?seed` an integer), no exfiltration channel in model output, worker validates every tool argument and dataset, no secrets in the repo or its history, `npm audit` 0.
 
 54/54 tests, lint, types and build pass. Production server re-checked in the browser.
+
+### 20:55 (4 Dec) – 08:10 (5 Dec): design v2 "Signal Lab", floating copilot, guided tour, judging-criteria pass (loops 21–24)
+
+Harshit's review of the local build (20:55), five requests:
+1. the free demo copilot didn't work;
+2. a floating "Ask the twin" chat in the bottom-left corner;
+3. a better logo;
+4. Font Awesome allowed;
+5. a much more vivid design with real animation, judged against the official criteria (technical 25, innovation 20, impact 20, UX 15, scalability 10, presentation 10).
+
+| Time | Role | What happened |
+|---|---|---|
+| 21:00 | Tester | **Demo copilot diagnosed:** `Code/.env.local` did not exist, so the server had no key and correctly answered "not switched on". Not a code bug. Created `.env.local` (owner-only permissions, ignored by git) with a random history-signing secret generated straight into the file, plus an empty `ANTHROPIC_API_KEY=` line for Harshit to fill. The key never passes through chat. |
+| 21:00 | PM | **Rules check from his screenshots:** "Individual participation only" → README and submission draft now name Harshit as the individual participant, with Claude listed as an AI tool (rule 07 allows generative AI tools). "Repositories accessible to evaluators" → the repo is private: Harshit must decide whether to make it public or invite the evaluators. |
+| 21:05 | Designer | **Design system v2:** cool white surfaces, navy ink; every hue keeps one meaning: ember = cause, green = fix, caution yellow = decoy, blue = evidence, violet = AI. Text colours are contrast-checked (all ≥ 4.5:1; two shades darkened after measuring). Fonts: Bricolage Grotesque (display), Figtree (text), JetBrains Mono (numbers). Spec: `Research/03 - Design System v2 (Signal Lab).md`. |
+| 21:08 | Designer | **Logo:** 4 concepts drawn and compared at 16–128 px. Chosen: a violet→blue tile with an open loop that reads as "C" and closes on an orange root-cause dot. Favicon and Apple icon redrawn. |
+| 21:10 | Engineer | **Motion engine:** GSAP 3.15 + ScrollTrigger + SplitText (free licence), with `npm audit` still at 0. A declarative `ScrollMotion` component lets static server-rendered pages animate through `data-*` attributes (reveal, stagger, split headings, count-up, parallax, draw-on-scroll). Reduced motion: nothing hidden, nothing moves. A failsafe un-hides content if the script never arrives. |
+| 21:12 | PM | **Two agents started in parallel on disjoint files:** landing page (incl. new impact and scalability sections) and the workspace panels. The copilot, the tour and the shared pieces stayed with me. |
+| 21:20 | Engineer | **Copilot refactor:** the conversation moved into `useCopilotSession`, so the inline panel and the floating chat share one conversation. Each view makes its own element ids (no duplicate ids). Stale answers from a reset conversation are dropped (generation counter). |
+| 21:30 | Designer | **Floating chat** (`CopilotLauncher`): bottom-left gradient button, circle-reveal opening, staggered contents, sparkle↔close icon morph, three attention pulses then rest, a one-time greeting. Non-modal dialog, `inert` when closed, Escape returns focus. On pages without an analysis, its starters open `/twin?ask=…` with the question ready (never auto-sent, so no AI spend on page load). Verified in the browser. |
+| 21:40 | Designer | **Guided tour** (for the Presentation & Demo criterion): a spotlight that glides between parts of the workspace, with a step card; keyboard and screen-reader friendly. |
+| late 4 Dec | Engineer (agent A) | **Landing page rebuilt** in the new design, with two new sections for the judging criteria. *Impact*: the loudest decoy vs the twin's fix, replayed on the simulator. *Scale*: a seeded benchmark of 8–48 variables, timed at build time. New tests for both. 61 tests, axe 0. |
+| late 4 Dec | Engineer (agent B) | **Workspace redesigned**: colour-block KPIs with count-up, graph pulses along the causal path, sliding tab pill, styled sliders, experiment timeline, draw-on risk chart, engine-running card, drag-and-drop upload. axe 0 in 30 states. |
+| late 4 Dec | Engineer | **Integration:** the inline panel and the floating chat share one conversation on `/twin`; `?ask=` and `?tour=1` hand-offs from the landing page; a "Take the 1-minute tour" link in the hero. |
+| late 4 Dec | Tester | **Loop 21 (tour, browser):** the step-2 card was placed at −274 px, off-screen, because the graph is taller than the window and the card went "above" it. Fix: the card is placed in viewport coordinates (below → above → pinned to the bottom) and follows scrolling. Re-checked all 6 steps: every card on screen. |
+| late 4 Dec | Tester | **Loop 22 (tour, 375 px):** the step-1 spotlight was a thin column because it measured the panel during its entrance animation, and the sticky toolbar covered the headline. Fix: re-measure on resize and once after the animation; `scroll-margin-top` on tour targets. Verified on a phone-size screen. |
+| late 4 Dec | Tester | **Loop 23 (axe):** the open chat added a second banner and footer landmark (its `<header>`/`<footer>` tags). Changed to `<div>`. Re-scan below. |
+| 5 Dec 07:50 | Security (agent C) | **Independent review of the new UI code** (read-only, threat model: XSS, URL injection, key leakage, DoS, CSP, dependencies). No critical, high or medium issues. One low: a shared `/twin?ask=` link could pre-fill hidden extra lines into the focused chat box, sent with one Enter. One info: an out-of-date CSP comment. |
+| 5 Dec 08:00 | Engineer | **Loop 24 (fix):** `?ask=` is now honoured only when it exactly matches one of our three starter questions (`lib/copilot/starters.ts`), and is always removed from the address bar. 4 new tests. CSP comment corrected. Browser: a tampered link is ignored, a real starter still opens the chat pre-filled. |
+| 5 Dec 08:05 | Tester | **Full loop:** types, lint, Prettier clean; **65/65 tests**; production build passes; **axe-core 0 violations in 42 scans** (21 states × 1280 px and 375 px: landing, both chats, the `?ask` hand-off, tour steps, every workspace tab of both systems, node selection, upload dialog). Production server restarted on :3100. |

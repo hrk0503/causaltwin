@@ -23,11 +23,11 @@ const DAY = 24 * 60 * MINUTE;
 
 export const RATE_LIMITS = {
   /** Model calls per visitor per minute. A typical question takes 2–3 calls (up to 6). */
-  perMinute: 12,
-  /** Model calls per visitor per day. */
-  perDay: 60,
+  perMinute: 8,
+  /** Model calls per visitor per day (about 8–12 questions). */
+  perDay: 24,
   /** Model calls per instance per day, across all visitors. */
-  globalPerDay: 500,
+  globalPerDay: 150,
   /** Visitors tracked at once; the oldest are evicted first. */
   maxTracked: 5000,
 } as const;
@@ -76,6 +76,59 @@ export function takeToken(key: string, now = Date.now()): LimitResult {
 export function resetRateLimits(): void {
   hits.clear();
   globalDay = { start: Date.now(), count: 0 };
+  spend = { start: Date.now(), usd: 0 };
+}
+
+// ─── Spend cap ───────────────────────────────────────────────────────────────
+//
+// Call counts alone do not bound cost: one call can carry a long conversation.
+// (Security review, 5 Dec: about 30k input tokens per call, so a single script
+// within the per-minute limit could empty a $2 demo budget in about a minute.)
+// So the route also adds up what each reply actually cost, from the `usage`
+// Anthropic returns, and stops the free demo for the day at a dollar ceiling,
+// below the workspace's own hard limit. Per instance, like the counters above.
+
+/** USD per million tokens for the copilot model (Claude Opus 5.5). */
+export const MODEL_PRICE = { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 } as const;
+
+/** Daily demo budget per instance in USD (env COPILOT_DEMO_BUDGET_USD, default 1.5). */
+function budgetUsd(): number {
+  const v = Number(process.env.COPILOT_DEMO_BUDGET_USD);
+  return Number.isFinite(v) && v > 0 ? v : 1.5;
+}
+
+let spend = { start: Date.now(), usd: 0 };
+
+/** Token counts as the Messages API reports them (cache fields may be absent or null). */
+export interface UsageLike {
+  input_tokens: number;
+  output_tokens: number;
+  cache_creation_input_tokens?: number | null;
+  cache_read_input_tokens?: number | null;
+}
+
+/** Cost of one reply in USD. */
+export function costOf(u: UsageLike): number {
+  return (
+    (u.input_tokens * MODEL_PRICE.input +
+      (u.cache_creation_input_tokens ?? 0) * MODEL_PRICE.cacheWrite +
+      (u.cache_read_input_tokens ?? 0) * MODEL_PRICE.cacheRead +
+      u.output_tokens * MODEL_PRICE.output) /
+    1e6
+  );
+}
+
+/** True while today's demo budget is not used up. */
+export function budgetLeft(now = Date.now()): boolean {
+  if (now - spend.start >= DAY) spend = { start: now, usd: 0 };
+  return spend.usd < budgetUsd();
+}
+
+/** Adds one reply's cost to today's total. */
+export function recordSpend(u: UsageLike | null | undefined, now = Date.now()): void {
+  if (!u) return; // the API always reports usage; stay safe if a reply ever lacks it
+  if (now - spend.start >= DAY) spend = { start: now, usd: 0 };
+  spend.usd += costOf(u);
 }
 
 /**

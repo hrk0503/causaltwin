@@ -1,0 +1,98 @@
+/*
+ * ===========================================================================
+ * graph.module.css — interaction styling for the causal graph SVG
+ * ===========================================================================
+ *
+ * Lives under components/twin/visual/ (the workspace's helper folder) and is
+ * imported by components/graph/CausalGraph.tsx. Kept apart from
+ * twin.module.css so the landing page, which also renders the graph, only
+ * pulls in these few rules.
+ *
+ * SVG <g> elements cannot show a CSS outline reliably, so every focusable node
+ * carries its own ring <rect> that appears only on keyboard focus (violet, the
+ * design system's focus colour). Hover gives clickable nodes a small lift.
+ */
+
+/* Resting depth of every node box (cool, navy-tinted, like shadow-card). */
+.nodeBox {
+  filter: drop-shadow(0 1px 2px rgb(16 24 56 / 0.1));
+  transition: filter 200ms var(--ease-out);
+}
+
+/* The focusable node group. It carries no SVG transform attribute (position
+   lives on an outer group), so a CSS transform here is safe. */
+.node {
+  transition: transform 200ms var(--ease-out);
+}
+
+/* Focus ring: hidden until the node receives keyboard focus. */
+.nodeRing {
+  opacity: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+/* No UA outline on mouse focus either (Chrome paints one on focused SVG groups);
+   keyboard focus is shown by the ring rect below. */
+.node:focus {
+  outline: none;
+}
+.node:focus-visible .nodeRing {
+  opacity: 1;
+}
+
+/* Hover affordance for clickable nodes: the node lifts and its shadow deepens. */
+.node:hover {
+  transform: translateY(-2px);
+}
+.node:hover .nodeBox {
+  filter: drop-shadow(0 7px 12px rgb(16 24 56 / 0.18));
+}
+
+/* Signal pulses wait for their edge to finish drawing, then fade in. The
+   perpetual dash flow itself uses the global `flow-dash` keyframe (inline). */
+.pulseIn {
+  animation: pulse-in 500ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes pulse-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Arrowheads fade in as their edge's drawing line reaches the target (the head
+   is a filled shape, so it cannot be dash-drawn like the line). The delay is set
+   inline per edge; reduced motion makes it instant via the global rule. */
+.arrowIn {
+  animation: arrow-in 260ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes arrow-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Experiment-confirmed badges pop in after the graph has drawn. Scaling an SVG
+   group needs an explicit origin: the badge's own centre (transform-box). */
+.badgePop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: badge-pop 420ms var(--ease-spring) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

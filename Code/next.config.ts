@@ -19,7 +19,10 @@
  *
  * XSS defence does not rest on the CSP alone: React escapes all rendered text,
  * model replies are rendered as plain text, and the only raw HTML on the site is
- * the JSON-LD block, whose `<` characters are escaped.
+ * two fixed blocks that never contain user, upload or model text: the JSON-LD
+ * block (its `<` characters escaped) and the small MOTION_BOOTSTRAP script in
+ * app/layout.tsx (a constant). If this CSP ever moves from 'unsafe-inline' to
+ * hashes or nonces, both blocks will need one.
  */
 
 import type { NextConfig } from 'next';
@@ -67,6 +70,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Do not advertise the framework in an X-Powered-By header.
   poweredByHeader: false,
+  // Development only: hide Next's idle "N" badge (it never ships to production, but it
+  // showed up in local demo recordings). Build/runtime errors still surface in dev.
+  devIndicators: false,
   turbopack: {
     rules: {
       '*.css': {

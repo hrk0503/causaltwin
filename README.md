@@ -11,9 +11,9 @@ CausalTwin is a browser-based causal AI for failing systems. Give it sensor or s
 5. recommends the **smallest change** that brings the risk back down, with a 90% interval,
 6. checks that prediction by replaying the twin with the fix applied.
 
-An AI copilot (Claude) answers questions in plain language. It uses the engine's own tools, so every number in an answer comes from a simulation, not from the language model.
+An AI copilot (Claude) answers questions in plain language. It uses the engine's own tools, so every number in an answer comes from a simulation, not from the language model. It floats in the bottom-left corner of every page ("Ask the twin"), and a one-minute guided tour walks a first-time visitor through the whole diagnosis.
 
-Built for hackathon challenge **SNH-AI-01, "CausalTwin: AI That Discovers Why a System Is Failing"**, by Harshit Kumar with Claude.
+Built for the SpectoV hackathon challenge **SNH-AI-01, "CausalTwin: AI That Discovers Why a System Is Failing"**, by Harshit Kumar (individual entry). Built with AI assistance from Claude (Anthropic), as rule 07 allows.
 
 - Live app: *link added after deployment*
 - Code: [`Code/`](Code/)
@@ -42,6 +42,14 @@ The landing page grades the engine in public over **20 consecutive seeds per sys
 
 The remaining Checkout API misses are explained on the landing page.
 
+## Does acting on it help?
+
+The landing page replays both choices on the simulator, at the same moment and with the same seed. Averaged over 20 runs, acting on the loudest correlated "suspect" changes the failure risk by **0.0 points**. Applying the twin's smallest fix lowers it by **28.4 points** on CNC Line 4 and by **19.2 points** on the Checkout API.
+
+## How far does it scale?
+
+The full analysis of an uploaded CSV (3,000 rows, one CPU thread, timed at build time) takes 193 ms for 8 variables and 1.4 s for 48. It runs in each visitor's browser, so more users do not add server load.
+
 ## Architecture
 
 ```
@@ -62,9 +70,9 @@ Browser tab
 | Built-in systems (structural causal models with ground truth) | `Code/src/engine/scenarios/` |
 | Web Worker and typed protocol | `Code/src/workers/`, `Code/src/lib/engine/` |
 | AI copilot (spec, loop, schema, rate limit, route) | `Code/src/lib/copilot/`, `Code/src/app/api/copilot/` |
-| UI | `Code/src/components/` |
+| UI: landing sections, workspace, floating copilot, guided tour, GSAP scroll motion | `Code/src/components/` (`landing/`, `twin/`, `copilot/`, `tour/`, `motion/`) |
 
-**Stack:** Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict), Tailwind CSS 4, Zod, Vitest, Anthropic TypeScript SDK (model `claude-opus-5-5`).
+**Stack:** Next.js 16 (App Router, Cache Components), React 19, TypeScript (strict), Tailwind CSS 4, GSAP 3 (ScrollTrigger, SplitText), Phosphor icons, Zod, Vitest, Anthropic TypeScript SDK (model `claude-opus-5-5`).
 
 ## Privacy and security
 
@@ -79,9 +87,10 @@ Browser tab
 - **Your own key** is kept in `sessionStorage` and sent only to `api.anthropic.com`. It never reaches our server.
 - **Headers:** a static Content-Security-Policy (no plugins, no framing, no foreign scripts, styles or fonts; fetches only to this site and Anthropic), plus HSTS, `nosniff`, COOP/CORP and a Permissions-Policy. The CSP has to allow inline scripts, which Next.js uses for static pages, so XSS protection comes from the next point instead.
 - **Rendering:** nothing from data, uploads or the model is ever rendered as HTML. React escapes it all, and model replies are plain text with no links or images.
+- **Links cannot plant questions:** `/twin?ask=…` pre-fills the chat only with one of our own starter questions (exact match), and nothing is ever sent automatically.
 - **Checks:**
-  - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations.
-  - A separate agent did an independent security review. Its findings were fixed, and each fix is covered by a test.
+  - `npm audit` reports 0 vulnerabilities, and axe-core (WCAG 2.2 AA) reports 0 violations in 42 scans (every page, tab, dialog, chat and tour step, at desktop and phone widths).
+  - A separate agent did two independent security reviews (the copilot route, then the redesigned interface). Their findings were fixed, and each fix is covered by a test.
 
 No system is "unhackable". These are layered controls, each tested (see `Code/src/lib/copilot/__tests__/`).
 
@@ -118,6 +127,7 @@ npm run build
 2. Add these environment variables:
    - `NEXT_PUBLIC_SITE_URL`: the public URL, used for canonical links, the sitemap and social cards;
    - `ANTHROPIC_API_KEY`: the demo key, from a workspace with a spend limit. Leave it out and the app asks visitors for their own key.
+   - `COPILOT_HISTORY_SECRET` (optional): a long random string that signs the copilot's conversation history. Without it, a signing key is derived from the API key.
 3. Deploy.
 
 ## Project records

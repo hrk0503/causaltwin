@@ -12,13 +12,16 @@ export const size = { width: 180, height: 180 };
 export const contentType = 'image/png';
 
 export default function AppleIcon() {
+  // iOS rounds the corners itself, so the tile fills the square edge to edge.
   return new ImageResponse(
-    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f2eb' }}>
-      <svg width="132" height="132" viewBox="0 0 24 24">
-        <circle cx="6" cy="7" r="3.2" fill="#1d1b17" />
-        <circle cx="18" cy="17" r="3.2" fill="#c2410c" />
-        <path d="M8.6 9.2 L15.2 14.8" stroke="#1d1b17" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M15.6 11.6 L15.6 15.2 L12 15.2" fill="none" stroke="#1d1b17" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <div
+      style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, #7a4dff 0%, #2f6bff 100%)' }}
+    >
+      <svg width="150" height="150" viewBox="4 4 24 24">
+        {/* Same geometry as components/ui/Mark.tsx, cropped to the loop. */}
+        <path d="M22.4 9.9 A8.6 8.6 0 1 0 22.4 22.1" fill="none" stroke="#fff" strokeWidth="2.7" strokeLinecap="round" />
+        <circle cx="22.4" cy="9.9" r="2.8" fill="#fff" />
+        <circle cx="16" cy="16" r="3.4" fill="#ff5a1f" stroke="#fff" strokeWidth="1.4" />
       </svg>
     </div>,
     size,

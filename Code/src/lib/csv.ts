@@ -126,7 +126,11 @@ export function parseCsv(text: string): ParsedCsv {
   for (let r = 0; r < lines.length - 1; r++) if (keep.every((c) => !Number.isNaN(raw[c][r]))) rowsOk.push(r);
   if (rowsOk.length < CSV_LIMITS.minRows) throw new Error(`Need at least ${CSV_LIMITS.minRows} complete rows; found ${rowsOk.length}.`);
 
-  const taken = new Set<string>();
+  // Pre-filled with Object.prototype's own names, so a column called "constructor"
+  // (or "toString", "hasOwnProperty"…) gets a safe id like "constructor_2". Ids are
+  // used as keys of plain objects; an inherited name would read a function, not a
+  // number (security review, 5 Dec: "constructor" crashed the Fix panel).
+  const taken = new Set<string>(Object.getOwnPropertyNames(Object.prototype));
   const columns: CsvColumn[] = [];
   for (const c of keep) {
     const values = rowsOk.map((r) => raw[c][r]);

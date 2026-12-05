@@ -1,0 +1,289 @@
+/*
+ * ===========================================================================
+ * twin.module.css — motion and control styling local to the /twin workspace
+ * ===========================================================================
+ *
+ * WHY A CSS MODULE
+ * ----------------
+ * globals.css is owned by the design system and shared with the landing page.
+ * The workspace needs a handful of extra keyframes and pseudo-element styles
+ * (range thumbs, ::backdrop, :focus-visible inside SVG) that Tailwind cannot
+ * express cleanly. A CSS module keeps them scoped to the components that import
+ * it: class AND keyframe names are hashed, so nothing here can collide with the
+ * landing page or the copilot.
+ *
+ * RULES FOLLOWED
+ * --------------
+ * - Colours only come from the tokens in globals.css (var(--…)), never raw hex,
+ *   so the one-hue-one-meaning palette stays intact.
+ * - Every animation here runs ONCE on entry or on a state change. The only
+ *   perpetual motions in the app (the causal-path pulse and the outcome's risk
+ *   pulse) use the global keyframes from globals.css, applied inline.
+ * - Reduced motion needs no extra code: the @media block in globals.css forces
+ *   every animation and transition to ~1 ms, which also lands each keyframe on
+ *   its final, fully visible frame.
+ */
+
+/* ---- Entrances ------------------------------------------------------------ */
+
+/* Tab content swaps in with a short fade + slide. Shorter than .rise-in because
+   the user triggered it and is waiting for the content. */
+.tabEnter {
+  animation: tab-enter 320ms var(--ease-out) both;
+}
+@keyframes tab-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Bars that grow in from their left edge (attribution, correlation, meters).
+   Uses scaleX rather than width so it never triggers layout; --i staggers rows. */
+.growX {
+  transform-origin: left center;
+  animation: grow-x 760ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms + var(--delay, 0ms));
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* A generic delayed fade, used for SVG groups that must appear after something
+   else has drawn (e.g. the path pulses wait for their edge to finish drawing). */
+.fadeIn {
+  animation: fade-in 420ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A line that draws itself once (stroke-dashoffset). The element must carry
+   pathLength="1", so one dash covers the whole path whatever its real length. */
+.drawLine {
+  stroke-dasharray: 1;
+  animation: draw-line 1100ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---- Run progress (slim indeterminate bar) ------------------------------ */
+
+/* A 2 px bar under the top app bar while the engine works. A 35%-wide segment
+   slides across the track; the track itself is a faint signal-blue tint.
+   Reduced motion: the global rule in globals.css would freeze it on its last
+   frame (off-screen), so here it becomes a still, full-width tinted bar instead. */
+.progress {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--signal-soft);
+}
+.progress::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 35%;
+  border-radius: 999px;
+  background: var(--signal-fill);
+  animation: progress-slide 1.1s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress::after {
+    width: 100%;
+    opacity: 0.6;
+    animation: none;
+    transform: none;
+  }
+}
+
+/* ---- What-if sliders (styled native range inputs) ----------------------- */
+
+/*
+ * The native <input type="range"> keeps its semantics and keyboard support;
+ * only its paint changes. The track is one background with two layers:
+ *   1. a thin ink tick at the zero point (--zero, 0..1),
+ *   2. a teal fill between zero and the thumb (--lo..--hi, 0..1).
+ * Stops are mapped onto the thumb's travel (track width minus the 20 px thumb),
+ * so the fill ends exactly under the thumb's centre at every value.
+ */
+.range {
+  --thumb: 20px;
+  --pos-zero: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--zero, 0));
+  --pos-lo: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--lo, 0));
+  --pos-hi: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--hi, 0));
+  --track:
+    linear-gradient(
+      to right,
+      transparent calc(var(--pos-zero) - 1px),
+      var(--ink-2) calc(var(--pos-zero) - 1px) calc(var(--pos-zero) + 1px),
+      transparent calc(var(--pos-zero) + 1px)
+    ),
+    linear-gradient(to right, var(--paper-2) var(--pos-lo), var(--teal-fill) var(--pos-lo) var(--pos-hi), var(--paper-2) var(--pos-hi));
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  cursor: pointer;
+}
+.range:focus-visible {
+  outline: none; /* the ring is drawn on the thumb instead (below) */
+}
+.range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.range::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--track);
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -6px; /* centre the 20 px thumb on the 8 px track */
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--teal-fill);
+  box-shadow: 0 2px 6px rgb(16 24 56 / 0.25);
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--teal-fill);
+  box-shadow: 0 2px 6px rgb(16 24 56 / 0.25);
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out);
+}
+.range:hover::-webkit-slider-thumb,
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.range:hover::-moz-range-thumb,
+.range:active::-moz-range-thumb {
+  transform: scale(1.12);
+}
+/* Keyboard focus: the design system's violet ring, around the thumb. */
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--violet);
+}
+.range:focus-visible::-moz-range-thumb {
+  box-shadow:
+    0 0 0 3px var(--card),
+    0 0 0 5px var(--violet);
+}
+
+/* ---- Upload dialog: open/close transition ------------------------------- */
+
+/*
+ * Pure CSS, so the dialog's JavaScript (showModal/close, Escape, focus return)
+ * is untouched. `@starting-style` gives the opening frame; `overlay` and
+ * `display` with allow-discrete keep the dialog painted while it fades out.
+ * Browsers without these features simply open and close instantly.
+ */
+.dialog {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 300ms var(--ease-out),
+    overlay 300ms allow-discrete,
+    display 300ms allow-discrete;
+}
+.dialog:not([open]) {
+  opacity: 0;
+  transform: translateY(12px) scale(0.96);
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+}
+.dialog::backdrop {
+  background-color: rgb(11 16 32 / 0);
+  backdrop-filter: blur(0);
+  transition:
+    background-color 300ms var(--ease-out),
+    backdrop-filter 300ms var(--ease-out),
+    overlay 300ms allow-discrete,
+    display 300ms allow-discrete;
+}
+.dialog[open]::backdrop {
+  background-color: rgb(11 16 32 / 0.4);
+  backdrop-filter: blur(3px);
+}
+@starting-style {
+  .dialog[open]::backdrop {
+    background-color: rgb(11 16 32 / 0);
+    backdrop-filter: blur(0);
+  }
+}
+
+/* ---- Upload drop zone ------------------------------------------------------ */
+
+/* The dashed outline is an SVG rect (CSS borders cannot animate their dashes). */
+.dropBorder {
+  stroke: var(--line-2);
+  stroke-dasharray: 9 7;
+  transition: stroke 200ms var(--ease-out);
+}
+/* While a file is dragged over the zone the dashes march (a state, not a loop
+   that runs on its own: it stops the moment the drag leaves or drops). */
+.dropActive .dropBorder {
+  stroke: var(--signal-fill);
+  animation: march 700ms linear infinite;
+}
+.dropZone:hover .dropBorder,
+.dropZone:focus-within .dropBorder {
+  stroke: var(--signal-fill);
+}
+@keyframes march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}

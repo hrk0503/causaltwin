@@ -1,0 +1,56 @@
+/**
+ * @file ReportDialog.module.css
+ * @module components/twin/ReportDialog
+ *
+ * Print rules for the "PDF report" export. The printable report is rendered
+ * into a container directly under <body> (a React portal, `.printRoot`) only
+ * while a print is pending. On screen it is never visible; on paper it is the
+ * ONLY thing visible: every other child of <body> (the whole app, the floating
+ * chat, dialogs) is hidden, so no app chrome ends up in the PDF.
+ *
+ * Every selector contains the local `.printRoot` class, which keeps the CSS
+ * module "pure" (Next.js requires that) while still reaching global elements.
+ */
+
+/* On screen: never shown. */
+.printRoot {
+  display: none;
+}
+
+@media print {
+  /* A4 with comfortable margins; the browser's own header/footer are the user's choice. */
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm;
+  }
+
+  /* Hide the app: every sibling of the report under <body>. */
+  :global(body) > :not(.printRoot) {
+    display: none !important;
+  }
+
+  /* White paper behind the report, whatever the page background is on screen. */
+  :global(html):has(.printRoot),
+  :global(body):has(.printRoot) {
+    background: #fff !important;
+  }
+
+  /* The report itself: shown, black-on-white, colours printed exactly as designed. */
+  .printRoot {
+    display: block;
+    color: #0b1020;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Keep a section's heading with its content, and table rows whole. */
+  .printRoot h2 {
+    break-after: avoid;
+  }
+  .printRoot tr,
+  .printRoot li,
+  .printRoot [data-keep] {
+    break-inside: avoid;
+  }
+}

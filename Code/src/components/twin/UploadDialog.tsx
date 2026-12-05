@@ -11,15 +11,29 @@
  *
  * Uses the native <dialog> element: focus trapping, Escape-to-close and the
  * inert background come from the browser, not from custom code.
+ *
+ * DESIGN DECISIONS
+ * ----------------
+ * - Open/close is a CSS transition (scale + fade, blurred backdrop) defined in
+ *   twin.module.css with `@starting-style`, so the dialog's JavaScript — and
+ *   with it focus handling and Escape — is exactly the browser's own.
+ * - The file picker is a large drop zone. Its dashed outline is an SVG rect so
+ *   the dashes can march while a file is dragged over it; dropping a file runs
+ *   the same `onFile` path as choosing one. The <label> still wraps the hidden
+ *   <input type="file">, so click and keyboard behave as before.
+ * - Colours: signal blue (data) for the drop zone and file icon, teal for the
+ *   "you control it" checkboxes (levers → fixes), ember only for errors.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileArrowUp, X } from '@phosphor-icons/react';
+import { CheckCircle, FileCsv, UploadSimple, X } from '@phosphor-icons/react';
 import type { Dataset } from '@/engine/core/types';
 import { Button, cx } from '@/components/ui/primitives';
 import { CSV_LIMITS, parseCsv, toDataset, type ParsedCsv } from '@/lib/csv';
 import { formatCount } from '@/lib/format';
+import styles from './visual/twin.module.css';
 
+/** Modal dialog to load a CSV and describe its columns before analysis. */
 export function UploadDialog({
   open,
   onClose,
@@ -39,6 +53,8 @@ export function UploadDialog({
   const [outcomeId, setOutcomeId] = useState('');
   const [actionable, setActionable] = useState<Set<string>>(new Set());
   const [exogenous, setExogenous] = useState<Set<string>>(new Set());
+  /** True while a file is dragged over the drop zone (drives the marching dashes). */
+  const [dragging, setDragging] = useState(false);
 
   // Keep the native dialog in sync with the `open` prop.
   useEffect(() => {
@@ -89,62 +105,103 @@ export function UploadDialog({
       ref={ref}
       onClose={onClose}
       aria-labelledby="upload-title"
-      className="m-auto w-[min(640px,calc(100vw-24px))] rounded-[var(--r-lg)] border border-line bg-card p-0 text-ink shadow-float backdrop:bg-ink/30 backdrop:backdrop-blur-[2px]"
+      className={cx('m-auto w-[min(640px,calc(100vw-24px))] rounded-[16px] border border-line bg-card p-0 text-ink shadow-float', styles.dialog)}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-        <div>
-          <h2 id="upload-title" className="text-base font-semibold">
-            Analyse your own data
-          </h2>
-          <p className="mt-0.5 text-[13px] text-muted">
-            A CSV with one row per time step, numeric columns, and a 0/1 failure column. It is analysed in this tab and never uploaded.
-          </p>
+      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+        <div className="flex gap-3">
+          {/* Signal blue = data coming in. */}
+          <span aria-hidden className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-signal-soft text-signal">
+            <UploadSimple size={20} weight="duotone" />
+          </span>
+          <div>
+            <h2 id="upload-title" className="font-display text-[18px] leading-7">
+              Analyse your own data
+            </h2>
+            <p className="mt-1 text-[13px] leading-5 text-muted">
+              A CSV with one row per time step, numeric columns, and a 0/1 failure column. It is analysed in this tab and never uploaded.
+            </p>
+          </div>
         </div>
-        <button type="button" onClick={onClose} className="-mr-1 rounded-full p-1.5 text-muted hover:bg-paper-2 hover:text-ink" aria-label="Close">
-          <X size={18} />
+        <button type="button" onClick={onClose} className="-mr-1 rounded-full p-1.5 text-muted transition-colors duration-200 hover:bg-paper-2 hover:text-ink" aria-label="Close">
+          <X size={16} weight="bold" />
         </button>
       </div>
 
-      <div className="max-h-[min(70dvh,560px)] space-y-5 overflow-y-auto px-5 py-4">
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-[var(--r-md)] border border-dashed border-line-2 bg-paper px-4 py-6 text-center transition-colors hover:border-ink-2 focus-within:border-ink-2">
-          <FileArrowUp size={26} className="text-ink-2" aria-hidden />
-          <span className="text-[13.5px] font-medium text-ink">{fileName || 'Choose a CSV file'}</span>
+      <div className="max-h-[min(70dvh,560px)] space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+        <label
+          className={cx(
+            'relative flex cursor-pointer flex-col items-center gap-2 rounded-[12px] px-4 py-8 text-center transition-[background-color,transform] duration-200 ease-[var(--ease-out)]',
+            styles.dropZone,
+            dragging ? cx('scale-[1.01] bg-signal-soft', styles.dropActive) : parsed ? 'bg-teal-soft/50' : 'bg-paper hover:bg-signal-soft/50',
+          )}
+          // Drag and drop: the zone accepts a dropped file exactly like a chosen one.
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragOver={(e) => e.preventDefault() /* required, or the browser opens the file */}
+          onDragLeave={(e) => {
+            // Ignore leave events fired when moving between the zone's own children.
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            onFile(e.dataTransfer.files?.[0]);
+          }}
+        >
+          {/* Animated dashed outline (SVG, so its dashes can move on drag-over). The
+              rect fills the box; half its stroke spills outside, shown by overflow-visible. */}
+          <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+            <rect className={styles.dropBorder} width="100%" height="100%" rx="12" fill="none" strokeWidth="1.5" />
+          </svg>
+          <span
+            aria-hidden
+            className={cx(
+              'flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-300 ease-[var(--ease-spring)]',
+              parsed ? 'bg-teal-fill text-ink' : 'bg-card text-signal shadow-card',
+              dragging && '-translate-y-1 scale-110',
+            )}
+          >
+            {parsed ? <CheckCircle size={24} weight="duotone" /> : <FileCsv size={24} weight="duotone" />}
+          </span>
+          <span className="text-[14px] font-semibold text-ink">{fileName || (dragging ? 'Drop it here' : 'Drop a CSV here, or choose a file')}</span>
           <span className="text-[12px] text-muted">
             Up to 5 MB, {formatCount(CSV_LIMITS.minRows)}–{formatCount(CSV_LIMITS.maxRows)} rows, {CSV_LIMITS.maxColumns} columns
           </span>
           <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
-        <p className="text-[12.5px] text-muted">
+        <p className="text-[13px] text-muted">
           No file handy?{' '}
-          <button type="button" onClick={onDownloadSample} className="font-medium text-ink underline decoration-line-2 underline-offset-2 hover:decoration-ink">
+          <button type="button" onClick={onDownloadSample} className="font-semibold text-signal underline decoration-signal/30 underline-offset-2 hover:decoration-signal">
             Download the current scenario as CSV
           </button>{' '}
           and upload it back.
         </p>
 
         {error && (
-          <p role="alert" className="rounded-[var(--r-md)] bg-ember-soft px-3 py-2.5 text-[13px] text-ember-ink">
+          <p role="alert" className="pop-in rounded-[8px] bg-ember-soft px-3 py-2.5 text-[13px] text-ember-ink">
             {error}
           </p>
         )}
 
         {parsed && (
           <>
-            <p className="text-[13px] text-ink-2">
+            <p className="text-[14px] text-ink-2">
               Found <span className="num">{formatCount(parsed.rows)}</span> complete rows and <span className="num">{parsed.columns.length}</span> numeric columns
               {parsed.droppedRows > 0 && <> ({formatCount(parsed.droppedRows)} rows with gaps were left out)</>}.
               {parsed.skipped.length > 0 && <> Skipped: {parsed.skipped.map((s) => `${s.label} (${s.reason})`).join(', ')}.</>}
             </p>
 
             <div>
-              <label htmlFor="outcome-select" className="text-[13px] font-medium text-ink">
+              <label htmlFor="outcome-select" className="text-[14px] font-medium text-ink">
                 Which column is the failure?
               </label>
               <select
                 id="outcome-select"
                 value={outcomeId}
                 onChange={(e) => setOutcomeId(e.target.value)}
-                className="mt-1.5 block h-10 w-full rounded-[var(--r-sm)] border border-line-2 bg-card px-3 text-[13.5px]"
+                className="mt-1.5 block h-10 w-full rounded-[8px] border border-line-2 bg-card px-3 text-[13.5px] transition-colors duration-200 hover:border-ink-2"
               >
                 {parsed.columns
                   .filter((c) => c.binary)
@@ -157,13 +214,13 @@ export function UploadDialog({
             </div>
 
             <fieldset>
-              <legend className="text-[13px] font-medium text-ink">Describe the other columns</legend>
-              <p className="mt-0.5 text-[12.5px] text-muted">
+              <legend className="text-[14px] font-medium text-ink">Describe the other columns</legend>
+              <p className="mt-0.5 text-[13px] leading-5 text-muted">
                 “You control it” makes a column eligible as a fix. “External” means nothing in the system can cause it (weather, calendar, incoming demand).
               </p>
-              <ul className="mt-2 divide-y divide-line rounded-[var(--r-md)] border border-line">
+              <ul className="mt-2 divide-y divide-line overflow-hidden rounded-[10px] border border-line">
                 {signals.map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-[13px]">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-[13px] transition-colors duration-150 hover:bg-paper">
                     <span className="min-w-0 truncate text-ink">{c.label}</span>
                     <span className="flex gap-4">
                       <Check label="You control it" checked={actionable.has(c.id)} onChange={() => toggle(actionable, c.id, setActionable)} />
@@ -177,7 +234,7 @@ export function UploadDialog({
         )}
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-line px-5 py-3.5">
+      <div className="flex justify-end gap-2 border-t border-line bg-paper/60 px-5 py-3.5 sm:px-6">
         <Button variant="quiet" onClick={onClose}>
           Cancel
         </Button>
@@ -197,6 +254,7 @@ export function UploadDialog({
   );
 }
 
+/** A small labelled checkbox (teal accent: these choices define the levers). */
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
     <label className={cx('inline-flex cursor-pointer items-center gap-1.5', checked ? 'text-ink' : 'text-muted')}>

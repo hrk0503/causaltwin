@@ -1,0 +1,78 @@
+/*
+ * landing.module.css: styles the landing page needs that Tailwind utilities and
+ * the global design tokens do not cover. Kept in a CSS module so the landing
+ * page never touches globals.css (owned by the design system).
+ *
+ * Every animation here is either a one-time entry or the signature "signal
+ * flowing along a causal/data path" motion. All of them stop under
+ * prefers-reduced-motion (the global @media rule also shortens them to 1 ms).
+ */
+
+/* ---- Hero chips -------------------------------------------------------- */
+
+/* Phones and tablets show the chips as a calm grid under the product frame:
+   there the global .float-y loop is switched off (it only makes sense when the
+   chips orbit the frame on wide screens). */
+@media (max-width: 1023.98px) {
+  .noFloatBelowLg {
+    animation: none !important;
+  }
+}
+
+/* ---- Soft colour blobs behind the hero ---------------------------------- */
+.blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(64px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* The hero dot field fades out towards the edges instead of ending in a hard line. */
+.fadeMask {
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 30%, transparent 75%);
+}
+
+/* ---- Data flow connectors (architecture diagram) ------------------------- */
+
+/* A dashed line whose dashes travel in the direction of the data. Built from a
+   repeating gradient so the same element works horizontally and vertically. */
+.flowX,
+.flowY {
+  --flow: var(--signal-fill);
+  background-repeat: repeat;
+}
+.flowX {
+  height: 3px;
+  background-image: repeating-linear-gradient(90deg, var(--flow) 0 8px, transparent 8px 16px);
+  background-size: 16px 3px;
+  animation: flowX 900ms linear infinite;
+}
+.flowY {
+  width: 3px;
+  background-image: repeating-linear-gradient(180deg, var(--flow) 0 8px, transparent 8px 16px);
+  background-size: 3px 16px;
+  animation: flowY 900ms linear infinite;
+}
+/* Reverse direction (the answer flowing back). */
+.reverse {
+  animation-direction: reverse;
+}
+@keyframes flowX {
+  to {
+    background-position: 16px 0;
+  }
+}
+@keyframes flowY {
+  to {
+    background-position: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flowX,
+  .flowY {
+    animation: none;
+  }
+}

@@ -104,6 +104,8 @@ type Message = CopilotRequest['messages'][number];
  */
 export function checkConversation(messages: Message[], proofCount: number): string | null {
   if (messages.filter((m) => m.role === 'assistant').length !== proofCount) return 'Every assistant turn needs a proof.';
+  // The copilot always alternates user → assistant → user; anything else was not made by it.
+  for (let i = 1; i < messages.length; i++) if (messages[i].role === messages[i - 1].role) return 'Turns must alternate.';
   let userChars = 0;
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];

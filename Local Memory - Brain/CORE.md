@@ -51,3 +51,4 @@ See the latest file in `Daily Logs/` for the live status and the next steps.
 4. Every decision gets a row in `DECISIONS.md` the moment it is made.
 5. Loop engineering: build → test → review → fix → re-test until it passes; log what failed and why.
 6. Comment code at an industry standard: every file has a header, every exported function a doc block, every non-obvious line a comment.
+7. Every problem we find and fix is written up plainly (what was wrong, why it mattered, what we changed, how we proved it) and saved word for word in `Report Material.md`. It is the raw material for the final report.

@@ -1,19 +1,27 @@
 /*
  * ===========================================================================
- * CausalTwin design system — global tokens and base styles
+ * CausalTwin design system — global tokens and base styles  (v2, "Signal Lab")
  * ===========================================================================
  *
- * VISUAL WORLD: "engineering notebook". Warm paper, dark ink, and colour used
- * only where it carries meaning:
- *   ember  = a cause / the causal path to failure / the failure itself
- *   teal   = a fix / a healthy state / a verified finding
- *   stone  = a decoy (correlated, not causal) — deliberately quiet
+ * VISUAL WORLD: a bright signal lab. Clean cool-white surfaces, deep navy ink,
+ * a heavy grotesque display face, and saturated colour blocks. Every colour still
+ * carries ONE meaning across the whole product, so colour is information, not
+ * decoration:
  *
- * Light theme on purpose: the use scene is judges and engineers on laptops and
- * projectors in bright rooms, where dark UIs wash out.
+ *   ember   (orange-red)  = a cause / the causal path to failure / the failure
+ *   teal    (green)       = a fix / a healthy state / a verified finding
+ *   caution (yellow)      = a decoy: loud, correlated, and proven harmless
+ *   signal  (blue)        = evidence: experiments, measurements, data
+ *   violet                = the AI copilot and the brand
+ *   stone   (slate)       = neutral, inactive, unknown
  *
- * All colours are CSS variables so a dark theme is a token swap, not a rewrite.
- * Contrast targets (checked): body text ≥ 4.5:1, large text ≥ 3:1 on --paper.
+ * Each hue comes in three strengths:
+ *   --<hue>        text-safe on page and card (WCAG AA ≥ 4.5:1, checked)
+ *   --<hue>-fill   the vivid version, for shapes, bars, large type and blocks
+ *   --<hue>-soft   a tint, for badges and highlighted rows (its -ink text ≥ 5.7:1)
+ *
+ * Token NAMES from v1 (paper, ink, ember, teal, stone…) are kept so every
+ * component keeps working; only their values changed.
  */
 
 @import 'tailwindcss';
@@ -21,44 +29,72 @@
 /* ---- Design tokens ------------------------------------------------------ */
 :root {
   /* Surfaces */
-  --paper: #f5f2eb; /* page background */
-  --paper-2: #ece7dc; /* second neutral layer: toolbars, rails */
-  --card: #fbfaf6; /* raised surfaces */
-  --line: #ddd6c8; /* hairlines */
-  --line-2: #c8bfad; /* stronger dividers, inactive outlines */
+  --paper: #f4f5f9; /* page background: cool near-white */
+  --paper-2: #e9ebf3; /* second neutral layer: rails, tracks, toolbars */
+  --card: #ffffff; /* raised surfaces */
+  --line: #e0e3ec; /* hairlines */
+  --line-2: #c7ccda; /* stronger dividers, inactive outlines */
 
-  /* Ink */
-  --ink: #1d1b17; /* primary text (16.1:1 on paper) */
-  --ink-2: #47433b; /* secondary text (9.3:1) */
-  --muted: #6b6558; /* tertiary text (5.2:1) */
+  /* Ink (contrast measured on --paper / --card) */
+  --ink: #0b1020; /* primary text, 17.4:1 */
+  --ink-2: #343b4f; /* secondary text, 10.2:1 */
+  --muted: #5b6377; /* tertiary text, 5.5:1 */
 
-  /* Meaning */
-  --ember: #c2410c; /* cause / failure (4.9:1 on paper) */
-  --ember-ink: #9a3412; /* ember text on ember-soft */
-  --ember-soft: #fbe5d6;
-  --teal: #0f766e; /* fix / verified (5.1:1) */
-  --teal-ink: #115e59;
-  --teal-soft: #d6efe9;
-  --stone: #8f897c; /* decoys */
-  --stone-soft: #e7e2d8;
+  /* Cause / failure */
+  --ember: #c73a06; /* text-safe, ≥ 4.6:1 */
+  --ember-ink: #a3300a; /* text on ember-soft, 5.9:1 */
+  --ember-fill: #ff5a1f; /* vivid: shapes and large type */
+  --ember-soft: #ffe7dc;
 
-  /* Elevation: offset + soft blur, tinted to the paper hue */
-  --shadow-1: 0 1px 2px rgb(60 45 20 / 0.06), 0 4px 12px -6px rgb(60 45 20 / 0.12);
-  --shadow-2: 0 2px 4px rgb(60 45 20 / 0.06), 0 18px 40px -18px rgb(60 45 20 / 0.28);
+  /* Fix / verified */
+  --teal: #007a52; /* text-safe, ≥ 4.7:1 */
+  --teal-ink: #036b4a; /* text on teal-soft, 5.8:1 */
+  --teal-fill: #12c27e;
+  --teal-soft: #d6f8e9;
 
-  /* Motion (Emil Kowalski curves) */
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Decoy: caution yellow (ink text on the fill is 11.7:1) */
+  --caution: #7a5300; /* text-safe caution, 6.3:1 */
+  --caution-fill: #ffc21a;
+  --caution-soft: #fff4cc;
+
+  /* Evidence / experiments */
+  --signal: #1458e8; /* text-safe, 5.4:1 */
+  --signal-fill: #2f6bff;
+  --signal-soft: #e3ecff;
+
+  /* AI copilot and brand */
+  --violet: #5b36f2; /* text-safe, 5.9:1; white on it is 6.5:1 */
+  --violet-ink: #4a25d9;
+  --violet-fill: #6c47ff;
+  --violet-soft: #eee9ff;
+
+  /* Neutral / unknown */
+  --stone: #8a90a2;
+  --stone-soft: #e8eaf1;
+
+  /* The brand gradient (logo, copilot launcher, hero accents) */
+  --brand-gradient: linear-gradient(135deg, #6c47ff 0%, #2f6bff 100%);
+
+  /* Elevation: layered, tinted to the navy ink so shadows feel cool, not muddy */
+  --shadow-1: 0 1px 2px rgb(16 24 56 / 0.05), 0 6px 16px -8px rgb(16 24 56 / 0.12);
+  --shadow-2: 0 2px 6px rgb(16 24 56 / 0.06), 0 24px 48px -20px rgb(16 24 56 / 0.28);
+  --shadow-glow: 0 10px 40px -10px rgb(108 71 255 / 0.55);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* fast start, soft landing */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* small overshoot, for pop-ins */
 
-  /* Radii */
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 18px;
+  /* Radii: friendlier and rounder than v1 */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-xl: 32px;
 
   color-scheme: light;
 }
 
-/* Expose tokens to Tailwind utilities (bg-paper, text-ink, border-line, ...). */
+/* Expose tokens to Tailwind utilities (bg-paper, text-ink, bg-violet-fill, ...). */
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
@@ -70,17 +106,30 @@
   --color-muted: var(--muted);
   --color-ember: var(--ember);
   --color-ember-ink: var(--ember-ink);
+  --color-ember-fill: var(--ember-fill);
   --color-ember-soft: var(--ember-soft);
   --color-teal: var(--teal);
   --color-teal-ink: var(--teal-ink);
+  --color-teal-fill: var(--teal-fill);
   --color-teal-soft: var(--teal-soft);
+  --color-caution: var(--caution);
+  --color-caution-fill: var(--caution-fill);
+  --color-caution-soft: var(--caution-soft);
+  --color-signal: var(--signal);
+  --color-signal-fill: var(--signal-fill);
+  --color-signal-soft: var(--signal-soft);
+  --color-violet: var(--violet);
+  --color-violet-ink: var(--violet-ink);
+  --color-violet-fill: var(--violet-fill);
+  --color-violet-soft: var(--violet-soft);
   --color-stone: var(--stone);
   --color-stone-soft: var(--stone-soft);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', monospace;
-  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, 'SFMono-Regular', monospace;
+  --font-display: var(--font-bricolage), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   --shadow-card: var(--shadow-1);
   --shadow-float: var(--shadow-2);
+  --shadow-glow: var(--shadow-glow);
 }
 
 /* ---- Base --------------------------------------------------------------- */
@@ -101,16 +150,37 @@ body {
 
 /* Browser surfaces carry the design too (selection, caret, focus, scrollbars). */
 ::selection {
-  background: var(--ember-soft);
-  color: var(--ember-ink);
+  background: var(--violet-soft);
+  color: var(--violet-ink);
 }
 * {
-  caret-color: var(--ember);
+  caret-color: var(--violet);
 }
+/* The focus ring follows each element's own corners (outlines trace border-radius in
+ * every current browser). No border-radius here: this rule sits outside Tailwind's
+ * layers, so a radius set here would beat `rounded-full` and square off pill buttons. */
 :focus-visible {
-  outline: 2px solid var(--ember);
+  outline: 2px solid var(--violet);
   outline-offset: 2px;
-  border-radius: 4px;
+}
+
+/* Text fields get ONE quiet focus state, the way product dashboards do it: the field's
+ * own border turns violet with a soft halo, instead of an outline drawn around the
+ * border (which read as a double boundary). Composite fields (a textarea inside a
+ * styled wrapper, like the copilot's question box) mark the wrapper with `data-field`:
+ * the wrapper shows the focus state and the inner control shows nothing. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px var(--violet-soft);
+}
+[data-field] :is(input, textarea):focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-field]:focus-within {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px var(--violet-soft);
 }
 * {
   scrollbar-width: thin;
@@ -121,11 +191,37 @@ a {
   text-decoration-thickness: 1px;
 }
 
+/* Display type: heavy, tight, slightly condensed by the font's optical size. */
+.font-display {
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  font-optical-sizing: auto;
+}
+
 /* Data is measured: tabular numerals line up in columns. */
 .num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* ---- Dashboard typography (/twin) -------------------------------------------
+ * The workspace is a product dashboard, not a marketing page, so it uses the
+ * pairing professional dashboards use: Poppins for headings (600, normal
+ * tracking) and Figtree for everything else. Numbers stay in Figtree with
+ * tabular figures, so columns line up without a "code" look. The landing page
+ * is outside this scope and keeps its Bricolage display type. */
+.dash {
+  --font-display: var(--font-poppins), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+}
+.dash .font-display {
+  font-weight: 600;
   letter-spacing: -0.01em;
+}
+.dash .num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 /* Balanced headings avoid single-word orphans. */
@@ -138,10 +234,35 @@ p {
   text-wrap: pretty;
 }
 
-/* Faint engineering-paper grid, used behind the graph canvas only. */
+/* ---- Decorative utilities ----------------------------------------------- */
+
+/* The brand gradient as text colour (falls back to violet where unsupported). */
+.text-gradient {
+  color: var(--violet);
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.bg-brand {
+  background: var(--brand-gradient);
+}
+
+/* Faint lab grid, used behind the graph canvas. */
 .paper-grid {
-  background-image: linear-gradient(to right, rgb(120 100 60 / 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgb(120 100 60 / 0.07) 1px, transparent 1px);
+  background-image: linear-gradient(to right, rgb(40 60 120 / 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgb(40 60 120 / 0.06) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+/* Dot field for hero and dark sections. Colour comes from --dot. */
+.dot-grid {
+  background-image: radial-gradient(var(--dot, rgb(40 60 120 / 0.14)) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* Caution tape: the decoy motif ("looks guilty, proven harmless"). */
+.caution-stripes {
+  background-image: repeating-linear-gradient(-45deg, var(--caution-fill) 0 8px, var(--ink) 8px 16px);
 }
 
 /* ---- Motion primitives ------------------------------------------------- */
@@ -163,11 +284,18 @@ p {
   }
 }
 
-/* Gentle rise for content that changes state (not on every section). */
+/* Signal pulses travelling along a causal path (dash offset loops). */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+/* Gentle rise for content that changes state. */
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -175,11 +303,27 @@ p {
   }
 }
 .rise-in {
-  animation: rise-in 320ms var(--ease-out) both;
+  animation: rise-in 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+/* Pop-in with a small overshoot, for badges and chips. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-in {
+  animation: pop-in 380ms var(--ease-spring) both;
   animation-delay: calc(var(--i, 0) * 60ms);
 }
 
-/* The failure node pulses softly: the one perpetual motion, and it means "at risk". */
+/* The failure node pulses softly: it means "at risk". */
 @keyframes risk-pulse {
   0%,
   100% {
@@ -190,6 +334,34 @@ p {
     opacity: 0;
     transform: scale(1.35);
   }
+}
+
+/* An expanding ring, used on the copilot launcher and live indicators. */
+@keyframes ping-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  80%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* Slow float for decorative illustration pieces. */
+@keyframes float-y {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+.float-y {
+  animation: float-y 6s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--i, 0) * -1.3s);
 }
 
 /* Skeleton shimmer for loading states. */
@@ -208,6 +380,47 @@ p {
   border-radius: var(--r-sm);
 }
 
+/* ---- Floating copilot (components/copilot/CopilotLauncher.tsx) ----------- */
+
+/* The chat sheet grows out of the launcher button (bottom-left) as a circle
+   reveal, then its contents rise in. Closed, it is invisible, unfocusable
+   (the component also sets `inert`) and takes no pointer events. */
+.copilot-sheet {
+  clip-path: circle(0% at 28px calc(100% + 44px));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition:
+    clip-path 520ms var(--ease-out),
+    opacity 220ms var(--ease-out),
+    transform 520ms var(--ease-spring),
+    visibility 0s linear 520ms;
+}
+.copilot-sheet[data-open='true'] {
+  clip-path: circle(150% at 28px calc(100% + 44px));
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+/* Children marked .sheet-item replay a staggered rise every time the sheet opens. */
+.copilot-sheet[data-open='true'] .sheet-item {
+  animation: rise-in 480ms var(--ease-out) both;
+  animation-delay: calc(120ms + var(--i, 0) * 70ms);
+}
+
+/* The launcher's attention ring: three pulses after load, then it rests. */
+.launcher-ring {
+  animation: ping-ring 2.2s var(--ease-out) 1.2s 3 both;
+}
+
+/* Elements that GSAP reveals on scroll start hidden ONLY when JS has marked the
+   page as motion-capable (html.js-motion); without JS, or with reduced motion,
+   everything is simply visible. */
+html.js-motion [data-reveal] {
+  opacity: 0;
+}
+
 /* Respect users who ask for less motion: everything becomes instant. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -217,5 +430,95 @@ p {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Guided tour: when the tour scrolls a highlighted panel into view, leave room
+ * for the workspace's sticky toolbar so it never covers the panel's top edge.
+ * The toolbar wraps onto two rows on phones, so it needs more room there.
+ * ------------------------------------------------------------------------- */
+[data-tour] {
+  scroll-margin-top: 168px;
+}
+@media (min-width: 640px) {
+  [data-tour] {
+    scroll-margin-top: 96px;
+  }
+}
+
+/* The workspace's section drawer (narrow screens) slides in from the left edge. */
+@keyframes ct-drawer-in {
+  from {
+    transform: translateX(-16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ── Workspace section rail (wide screens) ──────────────────────────────────
+ * The menu button folds the section panel into an icon-only rail. The column
+ * width animates in TwinApp (grid-template-columns); here each label slides
+ * and fades out of the way, and the logo's wordmark folds with it, so the
+ * top-left corner always matches the rail under it: full logo with the full
+ * panel, the mark alone with the rail. Labels stay in the accessibility tree. */
+.ct-rail-label {
+  display: inline-block;
+  max-width: 180px;
+  opacity: 1;
+  transform: none;
+  overflow: hidden;
+  transition:
+    max-width 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease 60ms,
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ct-rail-label--hidden {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  transform: translateX(-6px);
+  transition-delay: 0ms;
+}
+/* The wordmark folds only where the rail exists (≥1280 px); below that it always shows. */
+@media (max-width: 1279.98px) {
+  .ct-rail-label--wide-only {
+    max-width: 180px;
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-rail-label {
+    transition: none;
+  }
+}
+
+/* A section reached from the side panel rings briefly, so the reader sees which
+ * card they asked for (the graph and the details share a row). */
+[data-flash] {
+  animation: ct-target-flash 1500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ct-target-flash {
+  0%,
+  35% {
+    box-shadow:
+      0 0 0 2px var(--signal),
+      0 0 0 7px color-mix(in oklab, var(--signal) 18%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 2px transparent,
+      0 0 0 7px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-flash] {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--signal);
   }
 }

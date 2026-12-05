@@ -28,7 +28,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { buildCopilotRequest, COPILOT_LIMITS, toReplyParams } from '@/lib/copilot/spec';
 import { CopilotRequestSchema } from '@/lib/copilot/schema';
-import { takeToken, visitorKey } from '@/lib/copilot/rate-limit';
+import { budgetLeft, recordSpend, takeToken, visitorKey } from '@/lib/copilot/rate-limit';
 import { signTurn, verifyTurn } from '@/lib/copilot/proof';
 
 /** A single model call at low effort finishes well inside this. */
@@ -91,9 +91,6 @@ export async function POST(req: Request) {
   const anthropic = getClient();
   if (!anthropic) return fail(503, 'not_configured', 'The free demo copilot is not switched on here. Use your own key instead.');
 
-  const limit = takeToken(visitorKey(req));
-  if (!limit.ok) return fail(429, 'rate_limited', limit.reason, { 'Retry-After': String(limit.retryAfterSeconds) });
-
   // Count real bytes while reading, so a missing or false Content-Length (or a
   // chunked body) cannot make us buffer more than the cap.
   const raw = await readCapped(req, COPILOT_LIMITS.maxBodyBytes);
@@ -110,15 +107,26 @@ export async function POST(req: Request) {
 
   // Every assistant turn must be one this server returned, unchanged.
   const { messages, proofs } = parsed.data;
-  const turns = messages.filter((m) => m.role === 'assistant');
-  if (!turns.every((m, i) => verifyTurn(m.content, proofs[i]))) return fail(400, 'invalid', 'The conversation was not in the expected format. Start a new one.');
+  // Each signature covers the turn AND everything before it, so a real signed turn
+  // cannot be replayed at another position or spliced into an invented history.
+  let next = 0;
+  const signed = messages.every((m, i) => m.role !== 'assistant' || verifyTurn(messages.slice(0, i), m.content, proofs[next++]));
+  if (!signed) return fail(400, 'invalid', 'The conversation was not in the expected format. Start a new one.');
+
+  // Limits are counted only for requests that would really reach the model. (Before,
+  // junk requests used up tokens too, so a few addresses sending invalid JSON could
+  // switch the demo off for everyone for a day at no cost to themselves.)
+  if (!budgetLeft()) return fail(503, 'unavailable', 'The free demo has used today’s budget. Use your own key instead.');
+  const limit = takeToken(visitorKey(req));
+  if (!limit.ok) return fail(429, 'rate_limited', limit.reason, { 'Retry-After': String(limit.retryAfterSeconds) });
 
   try {
     const message = await anthropic.beta.messages.create(buildCopilotRequest(messages));
+    recordSpend(message.usage);
     // Return only what the browser loop needs (no ids, usage or headers), in the
     // exact form it will send back, signed so the next call can verify it.
     const content = toReplyParams(message.content);
-    return Response.json({ content, stop_reason: message.stop_reason, proof: content.length ? signTurn(content) : null }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ content, stop_reason: message.stop_reason, proof: content.length ? signTurn(messages, content) : null }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     // Most specific first. Messages are generic on purpose: no upstream detail leaks.
     if (error instanceof Anthropic.RateLimitError) return fail(429, 'busy', 'The copilot is busy. Try again in a minute.', { 'Retry-After': '30' });

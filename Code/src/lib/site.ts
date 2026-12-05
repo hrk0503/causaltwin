@@ -14,7 +14,7 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://causaltwin
 export const SITE = {
   name: 'CausalTwin',
   /** Used in <title> and social cards. Kept under 60 characters for search results. */
-  title: 'CausalTwin — find out why a system is failing',
+  title: 'CausalTwin | Find out why a system is failing',
   /** Kept under 160 characters so search engines show it in full. */
   description: 'CausalTwin learns the causal graph of a machine or service, runs experiments on its digital twin, and recommends the smallest change that prevents the failure.',
   keywords: [

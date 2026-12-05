@@ -1,0 +1,111 @@
+/**
+ * @file Modal.module.css
+ * @module components/ui/Modal
+ *
+ * Motion and layout of the shared modal dialog (Modal.tsx).
+ *
+ *   - Desktop: a card centred in the viewport, fading and scaling in from 96%.
+ *   - Phones (< 640px): a bottom sheet that slides up from the screen edge.
+ *   - Enter uses @starting-style (the browser animates from those values on the
+ *     first frame), exit uses the [data-state='closed'] values while the
+ *     component waits for the transition to end before unmounting.
+ *   - Reduced motion: no movement and no fades, the dialog simply appears.
+ */
+
+/* The full-screen layer: centres the card and holds the backdrop. */
+.root {
+  position: fixed;
+  inset: 0;
+  /* Above the floating copilot (z-40) and the sticky toolbar. */
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+}
+
+/* The dimmed, blurred page behind the card. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+}
+
+/* The card itself. */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* Never taller than the viewport: the body scrolls inside the card instead. */
+  max-height: calc(100dvh - 48px);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+/* Width presets (the `size` prop). */
+.sm {
+  max-width: 420px;
+}
+.md {
+  max-width: 520px;
+}
+.lg {
+  max-width: 680px;
+}
+
+/* Closing: fade the backdrop, shrink the card slightly. */
+.root[data-state='closed'] .backdrop {
+  opacity: 0;
+}
+.root[data-state='closed'] .panel {
+  opacity: 0;
+  transform: translateY(6px) scale(0.97);
+}
+
+/* Opening: the browser starts from these values on the first frame. */
+@starting-style {
+  .root[data-state='open'] .backdrop {
+    opacity: 0;
+  }
+  .root[data-state='open'] .panel {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+/* Phones: a bottom sheet, full width, rounded only at the top. */
+@media (max-width: 639px) {
+  .root {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .panel {
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    /* Clear the iPhone home indicator. */
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .root[data-state='closed'] .panel {
+    transform: translateY(100%);
+  }
+  @starting-style {
+    .root[data-state='open'] .panel {
+      transform: translateY(100%);
+    }
+  }
+}
+
+/* Less motion requested: appear and disappear instantly. */
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .panel {
+    transition: none;
+  }
+}
