@@ -32,7 +32,7 @@ Saved 5 Dec 2026 at Harshit's request: "save that in local memory and guide me a
 - **Noise column:** oil level.
 
 **What CausalTwin shows after upload (checked by the test, seed 7):**
-- **Headline:** "Compressor trip risk is up because cooling tower fan speed (%) is falling, not because of compressor vibration (mm/s)."
+- **Headline:** "Compressor trip risk is up because cooling tower fan speed is falling — not because of compressor vibration." (Since 5 Dec 13:30 the units are split out of the column names, so the sentence no longer says "(%)" or "(mm/s)". Re-checked with the test.)
 - **Rise:** trip risk went from 6% to 25%, and about 100% of the rise traces to fan speed (down 30%).
 - **Smallest fix:** raise fan speed by 25%, bringing risk to about 10% (90% range 9% to 10%).
 - **Graph:** matches the planted chain link for link. The analysis takes about 0.2 s.
@@ -53,7 +53,7 @@ With only fan speed ticked, the diagnosis and fix are the same, but one load lin
 4. **1:05–1:50, CNC Line 4:** verdict, graph, experiments refuting decoys, fix with interval, replay check, "Try it".
 5. **1:50–2:15:** the floating "Ask the twin" copilot. Needs the demo key on Vercel, or your own key in the chat's key dialog.
 6. **2:15–3:10:** Upload CSV → Brindlewood file → ticks as above → walk through the diagnosis.
-7. **3:10–3:25:** Report → format dialog (PDF / CSV / Markdown / JSON).
+7. **3:10–3:25:** Report → format dialog (PDF / CSV / Markdown / JSON). Optional, if time allows (about 10 s): **History** in the top bar → tick the CNC run and the Brindlewood run → **Compare**. The changed rows are highlighted. Say: "Every run is kept as a summary in your own browser, with an activity log you can export. The data itself is never stored." 
 8. **3:25–3:45, close:** data never leaves the browser; it runs in each visitor's own browser, so it scales.
 
 ## Before recording, checklist
@@ -61,4 +61,5 @@ With only fan speed ticked, the diagnosis and fix are the same, but one load lin
 - Chrome window at a normal desktop size, zoom 100%, other tabs closed, notifications off.
 - Copilot works: demo key set on Vercel, or a key pasted in the key dialog.
 - The Brindlewood CSV is ready in Finder (Data/demo).
+- For the History step: run CNC Line 4 once before recording, so History has two runs to compare after the upload. Or clear it first (History → Clear history, click twice) for a clean list.
 - Do a dry run once, with Claude guiding.

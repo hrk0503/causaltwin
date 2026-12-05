@@ -69,8 +69,8 @@ Trip rate (observed): about **6%** of intervals in the first quarter of the log 
 
 ### What CausalTwin finds (checked by the test, default seed 7)
 
-- Headline: *"Compressor trip risk is up because cooling tower fan speed (%) is falling,
-  not because of compressor vibration (mm/s)."* (The app writes this with a dash.)
+- Headline: *"Compressor trip risk is up because cooling tower fan speed is falling — not
+  because of compressor vibration."* (Units in brackets are split off the column names.)
 - Risk went from **6% to 25%** (model estimate). The fan speed's drift (**−30%**) explains
   essentially **all** of the rise (the slightly cooler weather pulled the other way).
 - Vibration correlates **0.52** with trips and motor current **0.51**, yet the graph has no
@@ -109,7 +109,7 @@ effects of the latency, not causes. Traffic is the same as before.
 | `Auth failure` | 0/1 | **Failure column** | 1 = an authorization failure in this interval |
 
 What CausalTwin finds (seed 7): *"Auth failure risk is up because DB connection pool size
-is falling, not because of API CPU (%)."* Risk 6% → 47%, about 90% of the rise traced to
+is falling — not because of API CPU."* Risk 6% → 47%, about 90% of the rise traced to
 the pool size (−50%), CPU correlates 0.66 with failures but has no causal path, the retry
 limit does nothing, and the smallest fix is **pool size +100%** (back to ~80), giving about 10%.
 The graph matches the planted mechanisms exactly.
