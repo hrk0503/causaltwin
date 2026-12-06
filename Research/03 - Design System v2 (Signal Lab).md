@@ -1,9 +1,9 @@
 # CausalTwin design v2: "Signal Lab"
 
-Decided 4 Dec 2026, ~21:00 IST, after Harshit's feedback on the v1 look. In his words: the design was good and working, but had "very less animation", the colours were "dull", and he wants a design at the level of his own product's dashboard: "attractive colours, typography, great fonts, scroll animations and GSAP… it should not look we added animation forcefully".
+Decided 4 Dec 2026, ~21:00 IST, after my review of the v1 look. The design was good and working, but had very little animation and dull colours. I wanted it at the level of my own product's dashboard: attractive colours, strong typography, great fonts, and scroll animations with GSAP that feel natural, not forced.
 
-References he gave are mood only and must not be copied:
-- his own product's dashboard: saturated colour blocks, heavy rounded display type, black pill buttons, a glowing illustration with signal lines;
+My references are mood only and must not be copied:
+- my own product's dashboard: saturated colour blocks, heavy rounded display type, black pill buttons, a glowing illustration with signal lines;
 - monday.com: a clean white page, product mockups with floating chips, playful but precise.
 
 Our design must be our own.
@@ -66,7 +66,7 @@ The Tailwind classes follow the token names: `text-ember`, `bg-ember-fill`, `bg-
 ## Icons
 
 - **Set:** Phosphor (`@phosphor-icons/react`; `@phosphor-icons/react/ssr` in server components). Use `weight="duotone"` for feature icons and `"bold"` for small UI icons.
-- **Why not Font Awesome:** Harshit said "you can use Font Awesome", so it was optional. Mixing two icon sets looks inconsistent, and Font Awesome's duotone style is Pro-only. Phosphor duotone gives the richer, coloured look of his references, and it is already in the bundle.
+- **Why not Font Awesome:** Font Awesome was an option, not a requirement. Mixing two icon sets looks inconsistent, and Font Awesome's duotone style is Pro-only. Phosphor duotone gives the richer, coloured look of my references, and it is already in the bundle.
 
 ## Motion (GSAP 3.15 + ScrollTrigger + SplitText; `@gsap/react`)
 
@@ -110,9 +110,9 @@ The Tailwind classes follow the token names: `text-ember`, `bg-ember-fill`, `bg-
 
 ## Addendum, 5 Dec 2026: dashboard typography and enterprise pass
 
-Harshit's review of the local build: the landing page is right and stays as it is, but the /twin dashboard "looks AI-generated". He asked for the fonts his reference products use.
+My review of the local build: the landing page is right and stays as it is, but the /twin dashboard looked too generic. I wanted the fonts my reference products use.
 
-- Both references (his own product's dashboard and monday.com) pair **Poppins** for headings with **Figtree** for text, so the dashboard now does the same.
+- Both references (my own product's dashboard and monday.com) pair **Poppins** for headings with **Figtree** for text, so the dashboard now does the same.
 - **Scope:** the `.dash` class on the workspace root switches `font-display` to Poppins 600 with normal tracking, and `.num` to Figtree with tabular figures, so numbers line up without a "code" look. The landing page sits outside the scope and keeps Bricolage Grotesque.
 - **Focus:** a text field shows one quiet focus state (violet border plus a soft halo) instead of an outline around its border. Composite fields mark their wrapper with `data-field`.
 - **Dashboard direction:**

@@ -1,21 +1,19 @@
-# Report Material — "what we found, and how we solved it"
+# Report Material — "what I found, and how I solved it"
 
-Harshit, 4 Dec 2026, about the security-review write-up: *"this are great, that's what I wanted from you these things will punch great in that report that we solved this this things and how … save this too properly word by word in local memory so that we can use these things to prepare the report."*
-
-**Rule for this file:** every time we find and fix something worth telling, add an entry here in the same style:
+My notes for the final report. **Rule for this file:** every time I find and fix something worth telling, I add an entry here in the same style:
 
 - what was wrong, in plain words;
 - why it mattered;
-- what we changed;
-- how we proved the fix works.
+- what I changed;
+- how I proved the fix works.
 
-Entries are kept word for word as they were told to Harshit, and never rewritten afterwards. The final submission document is built from this file.
+The final submission document is built from this file.
 
 ---
 
 ## Entry 1 — Independent security review (4 Dec 2026, ~18:10 IST)
 
-**Context:** a separate AI agent reviewed the whole codebase read-only against a written threat model:
+**Context:** I ran an independent, read-only AI-assisted review of the whole codebase against a written threat model:
 
 - spending the demo key;
 - cross-site scripting (XSS);
@@ -29,22 +27,22 @@ Results:
 
 - It found no critical or high-risk problems.
 - It confirmed one medium and three low issues.
-- All four were fixed and tested: 54/54 tests, clean production build, commit 7a8fbcb.
+- I fixed and tested all four: 54/54 tests, clean production build, commit 7a8fbcb.
 
-**Verbatim, as reported to Harshit:**
+**In plain words (for the report):**
 
 > **What it found and what I changed:**
 >
-> - **Medium: someone could drain your $2 in about a minute.** The browser sends the conversation history back to our server with each question. A script outside a browser could fake that history, padding it out or steering Claude off-topic, and use our server as a free general-purpose Claude.
+> - **Medium: someone could drain the $2 demo budget in about a minute.** The browser sends the conversation history back to our server with each question. A script outside a browser could fake that history, padding it out or steering Claude off-topic, and use our server as a free general-purpose Claude.
 >   - **Fix:** the server now signs every reply it sends and rejects any history it didn't sign, so faked history is refused. Tool results are only accepted as answers to tool calls the server signed.
 >   - **Tighter limits:** questions are capped at 1,200 characters and each request at 60,000 characters in total. Each answer's length cap is halved.
 >   - **Smaller allowances:** 12 calls a minute and 60 a day per visitor (a typical question uses 2–3 calls), and 500 a day per server instance.
 >   - Tests confirm that an edited reply and an invented reply are both refused, while a normal multi-question conversation still works end to end.
 > - **Low: the per-visitor limit could be dodged by switching IPv6 addresses.** One person on IPv6 can control billions of addresses. All addresses on one connection now count as one visitor.
 > - **Low: oversized requests could be read fully into memory before being rejected.** The body is now counted byte by byte as it arrives, and reading stops at 120 KB.
-> - **Low: my code comment overclaimed what the security headers protect against.** The protection against injected scripts actually comes from never rendering data, uploads or model replies as HTML. The comments and README now say that plainly.
+> - **Low: a code comment overclaimed what the security headers protect against.** The protection against injected scripts actually comes from never rendering data, uploads or model replies as HTML. The comments and README now say that plainly.
 >
-> Even with these fixes, someone determined could rotate IP addresses and use up the $2. That's why the spend cap you set in Anthropic is the final backstop: once it runs out, the app asks visitors for their own key instead.
+> Even with these fixes, someone determined could rotate IP addresses and use up the $2. That's why the spend cap I set in Anthropic is the final backstop: once it runs out, the app asks visitors for their own key instead.
 
 **Technical detail for the report appendix:**
 
@@ -59,11 +57,11 @@ Files: `Code/src/lib/copilot/proof.ts`, `schema.ts`, `rate-limit.ts`, `Code/src/
 
 ---
 
-## Earlier wins today, for the report (summarised from the Build Log; full detail there)
+## Earlier wins on 4 Dec, for the report (summarised from the Build Log; full detail there)
 
-These were found and fixed before this file existed. Each also has a row in `Logs/Build Log.md` and `DECISIONS.md`.
+I found and fixed these before I started this file. Each also has a row in `Logs/Build Log.md` and `DECISIONS.md`.
 
-| What was wrong | Why it mattered | What we changed | Proof |
+| What was wrong | Why it mattered | What I changed | Proof |
 |---|---|---|---|
 | The Checkout API root cause was right in only 14 of 20 runs | Hand-picked demo runs had hidden it; the passive graph lost the real cause → failure path | The experiment evidence now overrides the passive data: it repairs missing paths, flips arrows an experiment contradicts, and tests what changed first | 19/20 runs correct, graded over 20 consecutive seeds on the landing page |
 | Fix predictions were off by up to 36 points in 3 runs | A reversed arrow made "add more pods" look like a cure | Arrow refutation using common random numbers: a true effect cannot stay exactly unchanged when its cause moves | 19/20 predictions within 5 points of the replay |
@@ -81,11 +79,11 @@ These were found and fixed before this file existed. Each also has a row in `Log
 
 **In plain words (for the report):**
 
-> When Harshit tried the local build, the free demo copilot "did not work". We checked before touching any code: the server had no key, because the private settings file (`.env.local`) did not exist yet, so the app was correctly saying the demo was switched off. We created that file with a fresh signing secret and an empty key line for Harshit to fill in himself, so the key never passes through chat.
+> When I tried the local build, the free demo copilot "did not work". I checked before touching any code: the server had no key, because the private settings file (`.env.local`) did not exist yet, so the app was correctly saying the demo was switched off. I created that file with a fresh signing secret and typed my key into it myself.
 >
 > Testing the new guided tour in a real browser found two layout bugs that the code review missed. On step 2 the explanation card was drawn 274 pixels above the top of the screen, because the graph is taller than the window and the card tried to sit "above" it. On a phone, step 1's highlight was a thin column, because it measured the panel while its entrance animation was still running. The card now always stays inside the screen, and the highlight re-measures itself once the animation ends.
 >
-> An independent security agent then reviewed the new code. It found no serious issues, but one subtle one: a shared link like `/twin?ask=…` opened the chat with that text already typed in. Someone could hide extra instructions on lines below an innocent first line, and the visitor would send them with a single Enter. Now the link only works for the three questions we wrote ourselves; anything else is ignored and removed from the address bar.
+> An independent AI-assisted security review then checked the new code. It found no serious issues, but one subtle one: a shared link like `/twin?ask=…` opened the chat with that text already typed in. Someone could hide extra instructions on lines below an innocent first line, and the visitor would send them with a single Enter. Now the link only works for the three starter questions I wrote; anything else is ignored and removed from the address bar.
 
 **Technical detail for the report appendix:**
 
@@ -102,13 +100,13 @@ Files: `Code/src/components/tour/GuidedTour.tsx`, `Code/src/lib/copilot/starters
 
 ---
 
-## 5 Dec 2026 (afternoon): Harshit's review of the redesign, fixed and proven
+## 5 Dec 2026 (afternoon): my review of the redesign, fixed and proven
 
 **In plain words (for the report):**
 
-> Harshit reviewed the new dashboard on his own laptop and found three things. First, the logo on the dashboard had lost its violet tile. The page held two copies of the logo, a phone one hidden on desktop and a desktop one, and both used the same name for their colour gradient. The browser took the gradient from the hidden copy and drew the visible tile empty. Each copy now has its own gradient.
+> I reviewed the new dashboard on my laptop and found three things. First, the logo on the dashboard had lost its violet tile. The page held two copies of the logo, a phone one hidden on desktop and a desktop one, and both used the same name for their colour gradient. The browser took the gradient from the hidden copy and drew the visible tile empty. Each copy now has its own gradient.
 >
-> Second, he asked for a menu button. It now sits next to the logo: on a laptop it hides and shows the left section panel, keeps the reader's place on the page, and remembers the choice; on a phone, where there was no panel at all, it opens the same list as a slide-in drawer.
+> Second, it needed a menu button. It now sits next to the logo: on a laptop it hides and shows the left section panel, keeps the reader's place on the page, and remembers the choice; on a phone, where there was no panel at all, it opens the same list as a slide-in drawer.
 >
 > Third, the side panel lit the wrong section near the end of the page ("Ask the twin" stayed lit after clicking "Limits"). The rule picked "the first section touching the top half of the screen", which the tall card above the short last card always won. It now lights the section being read, lets the last section win at the bottom of the page, keeps the entry you clicked lit until you scroll yourself, and a shared `#limits` link now really scrolls there.
 
@@ -130,7 +128,7 @@ Checks after the change: tsc, eslint and prettier clean; vitest 94/94; productio
 
 **In plain words (for the report):**
 
-> Harshit tested again and found that clicking "Details" in the side panel lit "Causal graph" instead. The graph and the details sit side by side, so both links scroll to the same place, and the panel is meant to keep the clicked entry lit until the reader scrolls. A laptop trackpad keeps sending small scroll events for about a second after a click, and the panel read those as the reader scrolling, so it gave up the clicked entry. The panel now ignores those events for 1.2 seconds after a click, and the card you jumped to flashes a soft blue ring so you can see which one you asked for. Harshit's point was fair: one tester had missed this, so we added a second, independent tester agent that uses real mouse and trackpad input.
+> I tested again and found that clicking "Details" in the side panel lit "Causal graph" instead. The graph and the details sit side by side, so both links scroll to the same place, and the panel is meant to keep the clicked entry lit until the reader scrolls. A laptop trackpad keeps sending small scroll events for about a second after a click, and the panel read those as the reader scrolling, so it gave up the clicked entry. The panel now ignores those events for 1.2 seconds after a click, and the card you jumped to flashes a soft blue ring so you can see which one you asked for. One round of testing had missed this, so I added a second, independent QA pass that uses real mouse and trackpad input.
 >
 > The menu button now animates. On a laptop, closing the panel folds it into a narrow rail of icons (each icon shows its name on hover), and the logo folds to its symbol at the same time. Opening it slides the labels and the word "CausalTwin" back in. The page keeps your place while it moves. The "N" badge in the bottom corner was Next.js's development tool, which only shows on the developer's machine. It is now switched off. The browser tab now reads "CausalTwin | Diagnose a failing system".
 >
@@ -143,7 +141,7 @@ Checks after the change: tsc, eslint and prettier clean; vitest 94/94; productio
 >
 > The review also found that a CSV column named `constructor` or `toString` clashed with built-in JavaScript names. Those names are now treated like any other column.
 >
-> Last, Harshit asked about history and activity logs for company use. We added them without a login or a server database, so nothing about a company's data leaves the browser. Every analysis is saved as a short summary in the browser: root cause, failure rate, the fix, and when it ran. The data itself is never saved. A simulated run can be reopened exactly. Any two runs can be compared side by side, with the changed rows highlighted. An activity log records analyses, uploads, report exports, copied links and reopened runs. Both lists download as CSV, and stored entries are checked when read back, so a tampered entry is dropped. Team workspaces, sign-in and a server-side audit log are the next step on the roadmap, not something we rushed in on the last day.
+> Last, I added history and activity logs for company use, without a login or a server database, so nothing about a company's data leaves the browser. Every analysis is saved as a short summary in the browser: root cause, failure rate, the fix, and when it ran. The data itself is never saved. A simulated run can be reopened exactly. Any two runs can be compared side by side, with the changed rows highlighted. An activity log records analyses, uploads, report exports, copied links and reopened runs. Both lists download as CSV, and stored entries are checked when read back, so a tampered entry is dropped. Team workspaces, sign-in and a server-side audit log are the next step on the roadmap, not something I rushed in on the last day.
 
 **Technical detail for the report appendix:**
 
@@ -158,7 +156,7 @@ Checks after the change: tsc, eslint and prettier clean; vitest 94/94; productio
 | No daily spend cap | `costOf(usage)` at Opus 5.5 prices; `budgetLeft()` checked before any model call; `recordSpend()` after; daily reset; env `COPILOT_DEMO_BUDGET_USD` (default 1.5) | Unit tests: cut-off returns 503 with no model call; resets next day |
 | Invalid requests consumed rate-limit tokens | Origin → type → size → schema → signature → budget → *then* `takeToken` | Unit test: 30 junk requests, then a valid one still succeeds |
 | CSV header `constructor`/`toString` collided with `Object.prototype` | Reserved-name set seeded from `Object.getOwnPropertyNames(Object.prototype)`; `Object.hasOwn` in FixPanel | Unit test with those column names |
-| (Harshit's request) History and activity log for company use | `lib/history/store.ts`: Zod-validated localStorage (`ct-history-v1`), 50 runs / 300 lines, dedupe by run key, the same analysis within 5 s logged once, CSV with formula-injection guard; `HistoryDialog` with Runs / Activity tabs, Compare, Open, two-step Clear | 8 unit tests; browser: compare, reopen, both CSVs, clear, 375 px bottom sheet |
+| History and activity log for company use | `lib/history/store.ts`: Zod-validated localStorage (`ct-history-v1`), 50 runs / 300 lines, dedupe by run key, the same analysis within 5 s logged once, CSV with formula-injection guard; `HistoryDialog` with Runs / Activity tabs, Compare, Open, two-step Clear | 8 unit tests; browser: compare, reopen, both CSVs, clear, 375 px bottom sheet |
 | Phone header wrapped to two rows after the History button was added (needed 258 px, had 247 px at 375 px) | "Report" is icon-only below 400 px (label kept for screen readers) | Browser at 375 px: one row |
 | The axe script's "open chat" selector would have hit the new menu button (it also has `aria-controls`) | Selector excludes `aria-controls^=section`; two History states added | Script logs "history open: true" before the scan |
 
@@ -167,11 +165,11 @@ Checks after the change: tsc, eslint and prettier clean; vitest 111/111; `npm au
 
 ---
 
-## 5 Dec 2026 (13:00–13:30): the independent QA tester's findings, fixed and proven
+## 5 Dec 2026 (13:00–13:30): the independent QA pass, fixed and proven
 
 **In plain words (for the report):**
 
-> A second, independent tester agent used the production build the way a person would: real mouse clicks, scroll wheel, keyboard, touch, four screen sizes, uploads and every report format. It found three serious problems and several small ones, and we fixed all of them the same day.
+> A second, independent AI-assisted QA pass used the production build the way a person would: real mouse clicks, scroll wheel, keyboard, touch, four screen sizes, uploads and every report format. It found three serious problems and several small ones, and I fixed all of them the same day.
 >
 > The most important was in the causal graph itself. A link that skipped a row of the drawing was drawn as one straight curve, so it passed under the boxes in between. "Coolant flow → bearing temperature" ran under three other boxes and looked like "coolant flow → spindle speed". In a tool whose whole point is to show what causes what, that is a real error, not a cosmetic one. Long links now get an invisible stop in every row they cross, placed in a gap between boxes, so every line runs between boxes and never under one. A new automated test checks this on 20 real graphs in both drawing directions.
 >

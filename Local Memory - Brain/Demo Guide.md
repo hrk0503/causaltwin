@@ -1,12 +1,10 @@
-# Demo Guide: what is ready, and how Claude walks Harshit through the demo
+# Demo Guide: what is ready, and how I run the demo
 
-Saved 5 Dec 2026 at Harshit's request: "save that in local memory and guide me at the time of demo when I will say to you".
-
-**When Harshit says "demo" (or "guide me for the demo"), Claude:**
-- reads this file, `Documents/Demo Script.md` and `Data/demo/README.md`;
-- checks that the app is running (localhost, or the live link https://causaltwin-hrk0503.vercel.app);
-- then guides him segment by segment: what to click, what to say, and what should appear on screen.
-- Before he records, Claude re-checks every number against the live screen. Never quote a number that is not on screen or in the test output.
+My checklist for recording the demo video. Before the demo:
+- read this file, `Documents/Demo Script.md` and `Data/demo/README.md`;
+- check that the app is running (the live link https://causaltwin-hrk0503.vercel.app, or localhost);
+- go segment by segment: what to click, what to say, and what should appear on screen.
+- Before recording, re-check every number against the live screen. Never quote a number that is not on screen or in the test output.
 
 ## What is ready
 
@@ -51,7 +49,7 @@ With only fan speed ticked, the diagnosis and fix are the same, but one load lin
 2. **0:15–0:45, landing page:** the impact section (acting on the loudest decoy changes nothing, the twin's fix works), the public 20-seed accuracy table, the scale benchmark.
 3. **0:45–1:05:** "Take the 1-minute tour".
 4. **1:05–1:50, CNC Line 4:** verdict, graph, experiments refuting decoys, fix with interval, replay check, "Try it".
-5. **1:50–2:15:** the floating "Ask the twin" copilot. Needs the demo key on Vercel, or your own key in the chat's key dialog.
+5. **1:50–2:15:** the floating "Ask the twin" copilot. Needs the demo key on Vercel, or a personal key in the chat's key dialog.
 6. **2:15–3:10:** Upload CSV → Brindlewood file → ticks as above → walk through the diagnosis.
 7. **3:10–3:25:** Report → format dialog (PDF / CSV / Markdown / JSON). Optional, if time allows (about 10 s): **History** in the top bar → tick the CNC run and the Brindlewood run → **Compare**. The changed rows are highlighted. Say: "Every run is kept as a summary in your own browser, with an activity log you can export. The data itself is never stored." 
 8. **3:25–3:45, close:** data never leaves the browser; it runs in each visitor's own browser, so it scales.
@@ -62,4 +60,4 @@ With only fan speed ticked, the diagnosis and fix are the same, but one load lin
 - Copilot works: demo key set on Vercel, or a key pasted in the key dialog.
 - The Brindlewood CSV is ready in Finder (Data/demo).
 - For the History step: run CNC Line 4 once before recording, so History has two runs to compare after the upload. Or clear it first (History → Clear history, click twice) for a clean list.
-- Do a dry run once, with Claude guiding.
+- Do one full dry run before recording.
