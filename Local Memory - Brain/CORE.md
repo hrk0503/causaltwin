@@ -10,7 +10,7 @@ The decision history lives in `DECISIONS.md` (append-only); the day-by-day recor
 
 **CausalTwin** — an AI that discovers *why* a system is failing, not just *that* it will fail.
 Hackathon challenge **SNH-AI-01** (Track 1 — Artificial Intelligence).
-Team: Harshit Kumar + Claude (Claude Code, Opus 5.5). **Deadline: Sat 5 Dec 2026, 5:00 PM IST.**
+Participant: Harshit Kumar (individual entry); Claude (Claude Code, Opus 5.5) used as an AI tool under rule 07. **Deadline: Sun 6 Dec 2026, 2:00 PM IST** (moved from Sat 5 Dec, 5 PM).
 Submission: code files + deployed link (+ anything else the organisers ask for later).
 
 **One-line pitch:** *Every dashboard says vibration predicts failure. CausalTwin runs experiments on a digital twin, proves vibration is innocent, finds the real cause, and tells you the smallest fix — with a confidence interval and a check against reality.*
