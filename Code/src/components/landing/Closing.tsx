@@ -10,7 +10,7 @@
  * DESIGN DECISIONS
  * ----------------
  * - The limits are written plainly and kept in full: naming a known weakness is
- *   part of the pitch (Research/02), not small print.
+ *   part of the pitch (docs/research/02), not small print.
  * - The final band is the page's one large use of the brand gradient; white
  *   text on it is within the contrast rule (white on violet/blue ≥ 4.5:1).
  * - The footer keeps extra room at the bottom so the floating copilot launcher

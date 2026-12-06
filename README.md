@@ -16,7 +16,8 @@ An AI copilot (Claude) answers questions in plain language. It uses the engine's
 Built for the SpectoV hackathon challenge **SNH-AI-01, "CausalTwin: AI That Discovers Why a System Is Failing"**, by Harshit Kumar (individual entry). Built with AI assistance from Claude (Anthropic), as rule 07 allows.
 
 - **Live app: [causaltwin-hrk0503.vercel.app](https://causaltwin-hrk0503.vercel.app)** (free, no sign-up)
-- Code: [`Code/`](Code/)
+- Demo video (4:27): [youtu.be/xQwnG62X9CQ](https://youtu.be/xQwnG62X9CQ)
+- Code: [`Code/`](Code/) · Demo data: [`Data/demo/`](Data/demo/) · Docs: [`docs/`](docs/)
 
 ---
 
@@ -147,7 +148,7 @@ npm run build
 
 ## Project records
 
-- `Logs/Build Log.md`: what was built, every test loop, and what each loop found and fixed.
-- `Local Memory - Brain/DECISIONS.md`: every design decision and why it was made.
-- `Research/`: the methods and landscape research behind the approach.
-- `Documents/`: the final submission document.
+- [`docs/BUILD_LOG.md`](docs/BUILD_LOG.md): what was built, every test loop, and what each loop found and fixed.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): every design decision and why it was made.
+- [`docs/research/`](docs/research/): the methods and landscape research behind the approach.
+- Presentation (PDF and PPTX) and demo video: [Google Drive folder](https://drive.google.com/drive/folders/1zgWDmGGqJklto5SPvX21LCSn4dcWrSfP?usp=sharing).

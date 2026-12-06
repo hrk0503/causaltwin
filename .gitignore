@@ -31,3 +31,6 @@ coverage/
 **/.DS_Store
 *.log
 npm-debug.log*
+
+# Private working notes (kept on the author's machine, not published)
+Local Memory - Brain/
